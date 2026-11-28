@@ -62,6 +62,13 @@ Ces valeurs servent de données initiales (seed) et restent modifiables dans une
 
 Les zones d'allure et de puissance restent modifiables dans Paramètres, chacune avec son historique.
 
+**Règles de calcul des zones** (page Paramètres; elles redonnent exactement les tableaux ci-dessus, et chaque borne reste ajustable à la main avant l'enregistrement) :
+
+- FC (bpm) : Z1 LT1 − 40 → LT1 − 21 · Z2 LT1 − 20 → LT1 · Z3 LT1 + 1 → LT2 − 6 · Z4 LT2 − 5 → LT2 + 2 · Z5 LT2 + 3 → FC max.
+- Allure (km/h) : Z1 < LT1 − 1,5 · Z2 LT1 − 1,5 → LT1 · Z3 LT1 → LT2 − 1 · Z4 LT2 − 1 → LT2 + 0,5 · Z5 > LT2 + 0,5. Affichage en min/km = 60 / km/h, arrondi à la seconde.
+- Puissance (W) : b = ⌊% × FTP⌋ pour 56, 75, 90 et 105 %. Z1 < b56 · Z2 b56 → b75 · Z3 b75 + 1 → b90 · Z4 b90 + 1 → b105 · Z5 ≥ b105 + 1.
+- Un nouveau seuil de course s'applique aussi au trail et à la randonnée (mêmes zones FC). Un ancien seuil n'est jamais modifié : le nouveau s'applique à partir de sa date d'effet.
+
 **Zones FC par sport** : la table `thresholds` contient des seuils séparés par sport.
 
 - Course, trail et randonnée : les zones FC du test lactate ci-dessus.

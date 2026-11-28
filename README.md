@@ -45,7 +45,7 @@ En local : `.env.local` (ignoré par Git). En ligne : variables d'environnement 
 
 ## Base de données
 
-- Migrations : `supabase/migrations/` (une par table), jamais de modification manuelle du schéma. Phase 1 : `thresholds`, `zones`, `races`, `activities`, `activity_streams`, `wellness_daily`.
+- Migrations : `supabase/migrations/` (une par table, plus la fonction `ajouter_seuil`), jamais de modification manuelle du schéma. Phase 1 : `thresholds`, `zones`, `races`, `activities`, `activity_streams`, `wellness_daily`.
 - Chaque table a une colonne `user_id` et la sécurité au niveau des lignes (RLS) : un utilisateur connecté ne voit et ne modifie que ses lignes; un visiteur non connecté n'a aucun accès.
 - Données initiales : `supabase/seed.sql` (seuils et zones du test lactate d'avril 2026, zones vélo estimées, FTP, calendrier de courses). Le script prend l'unique utilisateur de `auth.users` : créer le compte dans Supabase Auth avant de l'exécuter. Il peut être rejoué sans doublons.
 - Unités des zones : FC en bpm, allure en km/h (affichée en min/km), puissance en W. Une valeur est dans la zone n si elle est ≥ min(n) et < min(n + 1).
@@ -60,6 +60,15 @@ npm run test:db
 Le test crée une base jetable, imite le minimum de Supabase (`tests/db/supabase-stub.sql`), applique migrations et données initiales deux fois, puis vérifie données, RLS et isolation entre utilisateurs (`tests/db/verifications.sql`).
 
 Appliquer sur Supabase : `npm run db:bundle`, puis coller `supabase/supabase-complet.sql` dans l'éditeur SQL de Supabase (une seule transaction).
+
+Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c).
+
+## Paramètres : seuils et zones
+
+- Page `/parametres` : seuils en vigueur aujourd'hui par sport (course, vélo, natation), zones FC, allure (km/h et min/km) et puissance (W et % FTP), historique du plus récent au plus ancien. Les zones FC vélo provisoires sont marquées « estimé ».
+- Ajout d'un seuil daté : les zones se recalculent à partir des seuils (règles dans [docs/SPEC.md](docs/SPEC.md)), avec un aperçu dont chaque borne est ajustable avant d'enregistrer. L'enregistrement passe par la fonction SQL `ajouter_seuil` (une transaction); aucun ancien seuil n'est modifié ni supprimé. Un seuil de course vaut aussi pour le trail et la randonnée.
+- `getZonesAt(sport, date, client)` (`lib/seuils/zones-a-date.ts`) : zones en vigueur à une date (AAAA-MM-JJ ou instant, converti au jour de Toronto). Sert à l'import .FIT (1d) et à la synchro Garmin (1e).
+- Calculs purs et testés : `lib/metrics/zones.ts`, `lib/metrics/allure.ts`, `lib/metrics/libelles-zones.ts`.
 
 ## Connexion
 
