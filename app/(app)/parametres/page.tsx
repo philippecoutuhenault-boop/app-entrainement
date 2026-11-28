@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
 import { SectionSport } from "@/components/parametres/section-sport";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { lireSeuilsParametres } from "@/lib/seuils/lecture";
 import { SPORTS_PARAMETRES } from "@/lib/seuils/validation";
 
@@ -21,6 +23,29 @@ export default async function Parametres() {
       {SPORTS_PARAMETRES.map((sport) => (
         <SectionSport key={sport} sport={sport} donnees={parSport[sport]} date={date} />
       ))}
+
+      <Card id="ajouter">
+        <CardHeader>
+          <CardTitle className="text-lg">Ajouter un seuil</CardTitle>
+          <CardDescription>
+            Après un test : entre les nouveaux seuils, vérifie l&apos;aperçu des zones, puis
+            enregistre.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FormulaireSeuil
+            aujourdhui={date}
+            enVigueur={{
+              course: parSport.course.enVigueur?.seuil ?? null,
+              velo: parSport.velo.enVigueur?.seuil ?? null,
+              natation: parSport.natation.enVigueur?.seuil ?? null,
+            }}
+            fcVeloEstimeeActuelle={
+              parSport.velo.enVigueur?.zones.fc.some((z) => z.estimee) ?? true
+            }
+          />
+        </CardContent>
+      </Card>
     </main>
   );
 }
