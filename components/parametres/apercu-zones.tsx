@@ -66,7 +66,7 @@ export function ApercuZones({
             <th className="w-10 py-1 font-normal">Zone</th>
             <th className="py-1 pr-2 font-normal">Début</th>
             <th className="py-1 pr-2 font-normal">Fin</th>
-            {complement && <th className="py-1 font-normal">{complement.titre}</th>}
+            {complement && <th className={type === "puissance" ? "py-1 font-normal whitespace-nowrap" : "py-1 font-normal"}>{complement.titre}</th>}
           </tr>
         </thead>
         <tbody>
@@ -75,7 +75,7 @@ export function ApercuZones({
               <td className="py-1.5 font-medium">Z{z.numero}</td>
               <td className="py-1.5 pr-2">{champ(z, "min")}</td>
               <td className="py-1.5 pr-2">{champ(z, "max")}</td>
-              {complement && <td className="py-1.5 text-xs">{complement.valeur(z)}</td>}
+              {complement && <td className={type === "puissance" ? "py-1.5 text-xs whitespace-nowrap" : "py-1.5 text-xs"}>{complement.valeur(z)}</td>}
             </tr>
           ))}
         </tbody>
