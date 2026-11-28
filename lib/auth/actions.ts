@@ -43,8 +43,10 @@ export async function envoyerLienMagique(
   }
 
   const suite = cheminRetourSur(String(formulaire.get("next") ?? ""));
+  // Toujours un paramètre : le modèle de courriel ajoute « &token_hash=…&type=email »
+  // à {{ .RedirectTo }}, ce qui marche en production, en aperçu et en local.
   const retour = new URL("/auth/confirm", await origineDuSite());
-  if (suite !== "/") retour.searchParams.set("next", suite);
+  retour.searchParams.set("next", suite);
 
   const supabase = await creerClientServeur();
   const { error } = await supabase.auth.signInWithOtp({

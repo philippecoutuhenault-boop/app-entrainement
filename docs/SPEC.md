@@ -123,7 +123,7 @@ Flux : les sources (Garmin Personal API, fichiers .FIT, carnet Excel, Strava opt
 | Bilan IA | API Claude (SDK Anthropic) | Bilan hebdomadaire généré à partir des données |
 | Tests | Vitest | Chaque formule de charge testée avec des cas connus |
 
-**Secrets (variables d'environnement Vercel uniquement)** : `GARMIN_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `ALLOWED_EMAIL`.
+**Variables d'environnement (Vercel uniquement)** : secrets côté serveur `GARMIN_API_KEY`, `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `ALLOWED_EMAIL`; publiques (navigateur, protégées par la RLS) `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
 L'API Claude est facturée à l'usage; cette fonction reste désactivée jusqu'à la phase 5.
 
