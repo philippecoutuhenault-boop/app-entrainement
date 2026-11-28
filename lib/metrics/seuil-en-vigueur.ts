@@ -19,7 +19,3 @@ export function seuilEnVigueur<T extends { dateEffet: string }>(
   return choisi;
 }
 
-/** Seuils du plus récent au plus ancien (date d'effet décroissante). */
-export function trierDuPlusRecent<T extends { dateEffet: string }>(seuils: readonly T[]): T[] {
-  return [...seuils].sort((a, b) => (a.dateEffet < b.dateEffet ? 1 : a.dateEffet > b.dateEffet ? -1 : 0));
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seuilEnVigueur, trierDuPlusRecent } from "@/lib/metrics/seuil-en-vigueur";
+import { seuilEnVigueur } from "@/lib/metrics/seuil-en-vigueur";
 import { getZonesAt } from "@/lib/seuils/zones-a-date";
 import { clientEnErreur, clientSimule } from "./client-simule";
 
@@ -60,11 +60,6 @@ describe("seuilEnVigueur (pur)", () => {
     expect(seuilEnVigueur(seuils, "2027-01-14")?.nom).toBe("avril");
     expect(seuilEnVigueur(seuils, "2027-01-15")?.nom).toBe("janvier");
     expect(seuilEnVigueur(seuils, "2027-06-01")?.nom).toBe("janvier");
-  });
-
-  it("trie du plus récent au plus ancien", () => {
-    const tries = trierDuPlusRecent([{ dateEffet: "2026-04-01" }, { dateEffet: "2027-01-15" }]);
-    expect(tries.map((s) => s.dateEffet)).toEqual(["2027-01-15", "2026-04-01"]);
   });
 });
 
