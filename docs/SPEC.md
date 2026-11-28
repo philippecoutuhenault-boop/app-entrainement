@@ -40,7 +40,33 @@ Ces valeurs servent de données initiales (seed) et restent modifiables dans une
 | Z4 | 175–182 | seuil (autour de LT2) |
 | Z5 | 183–198 | VO2max |
 
-Des zones d'allure (course) et de puissance (vélo, en % de la FTP) sont définies de la même façon, chacune avec son historique.
+**Zones d'allure (course, à partir de LT1 = 14 km/h et LT2 = 17 km/h)**
+
+| Zone | Vitesse (km/h) | Allure (min/km) |
+| --- | --- | --- |
+| Z1 | < 12,5 | plus lent que 4:48 |
+| Z2 | 12,5–14,0 | 4:48–4:17 |
+| Z3 | 14,0–16,0 | 4:17–3:45 |
+| Z4 | 16,0–17,5 | 3:45–3:26 |
+| Z5 | > 17,5 | plus rapide que 3:26 |
+
+**Zones de puissance (vélo, FTP = 287 W)**
+
+| Zone | % FTP | Puissance (W) |
+| --- | --- | --- |
+| Z1 | < 56 % | < 160 |
+| Z2 | 56–75 % | 160–215 |
+| Z3 | 76–90 % | 216–258 |
+| Z4 | 91–105 % | 259–301 |
+| Z5 | > 105 % | > 301 |
+
+Les zones d'allure et de puissance restent modifiables dans Paramètres, chacune avec son historique.
+
+**Zones FC par sport** : la table `thresholds` contient des seuils séparés par sport.
+
+- Course, trail et randonnée : les zones FC du test lactate ci-dessus.
+- Vélo : provisoirement, les zones FC de course moins 8 bpm, marquées « estimées » jusqu'à un test vélo.
+- Natation : pas de zones FC. La charge vient de la CSS une fois mesurée, sinon du session-RPE.
 
 **Calendrier de courses à pré-charger**
 
@@ -68,8 +94,11 @@ La source principale est la clé API personnelle Garmin (gratuite depuis le 21 o
 **Règles d'intégration**
 
 - La clé Garmin est un secret : variable d'environnement côté serveur, jamais dans le code ni dans le navigateur.
-- L'app rappelle de renouveler la clé 7 jours avant son expiration.
+- Jeton Garmin : `POST https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token` avec l'en-tête `Authorization: ApiKey <clé>`. Le jeton dure 24 h, sans jeton de rafraîchissement : on en redemande un avec la clé. Il est gardé en mémoire côté serveur, jamais en base ni dans le navigateur.
+- La documentation Swagger de Garmin exige une connexion. Pour obtenir de vraies réponses, une page « Diagnostic Garmin » (sous-étape 1e), protégée par la connexion, appelle les points d'accès d'activités et de santé des 3 derniers jours et affiche le JSON brut. Des exemples anonymisés sont ensuite copiés dans `tests/fixtures/garmin/` pour les tests.
+- La date d'expiration de la clé est saisie manuellement dans la page Paramètres. L'app affiche un avertissement 7 jours avant cette date. Si Garmin refuse la clé (erreur 401), la page d'état de la synchro affiche « Clé Garmin expirée ou invalide ».
 - Chaque activité importée garde sa source et son identifiant externe, pour éviter les doublons (Garmin + Strava + .FIT).
+- Import du carnet Excel : une séance est considérée comme déjà importée si une activité du même sport existe à la même date, avec une durée à ±10 % près. Dans ce cas, aucun doublon n'est créé et l'aperçu le signale.
 - Le fichier .FIT brut est conservé : tous les calculs (zones, charge, découplage) peuvent être refaits quand un seuil change.
 - Les séances structurées sont exportées en .FIT (montre, transfert manuel) et en .ZWO (home-trainer), puisque l'API ne permet pas l'envoi automatique.
 
@@ -181,7 +210,7 @@ Toutes les charges sont exprimées dans une seule unité équivalente au TSS, o�
    `HRr = (FC − FC_repos) / (FC_max − FC_repos)`
    `TRIMP = Σ Δt_min × HRr × 0,64 × e^(1,92 × HRr)`
    `hrTSS = TRIMP / TRIMP(1 h à LT2) × 100`
-4. **Natation** : IF = vitesse / CSS (à mesurer).
+4. **Natation** : IF = vitesse / CSS (à mesurer). Tant que la CSS n'est pas mesurée, la charge vient du session-RPE.
    `sTSS = durée_h × IF³ × 100`
 5. **Session-RPE (musculation, natation sans montre, toute séance sans données fiables)** : charge = durée (min) × RPE × k. Valeur de départ : k = 0,2. Le facteur k est ensuite recalibré automatiquement par régression sur les séances qui ont à la fois une hrTSS et un RPE.
 
