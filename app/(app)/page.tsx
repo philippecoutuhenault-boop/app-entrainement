@@ -41,7 +41,7 @@ export default function Accueil() {
 
       <Card size="sm">
         <CardContent className="text-sm text-muted-foreground">
-          Projet en construction : phase 1, sous-étape 1a (squelette).
+          Projet en construction : phase 1, sous-étape 1b (base et connexion).
         </CardContent>
       </Card>
     </main>
