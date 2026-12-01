@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { AvertissementCle } from "@/components/garmin/avertissement-cle";
+import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
 import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
 import { SectionSport } from "@/components/parametres/section-sport";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { lireExpirationCle } from "@/lib/garmin/cle";
 import { lireSeuilsParametres } from "@/lib/seuils/lecture";
 import { SPORTS_PARAMETRES } from "@/lib/seuils/validation";
 
 export const metadata: Metadata = { title: "Paramètres · App d'entraînement" };
 
 export default async function Parametres() {
-  const { date, parSport } = await lireSeuilsParametres();
+  const [{ date, parSport }, cleGarmin] = await Promise.all([
+    lireSeuilsParametres(),
+    lireExpirationCle(),
+  ]);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8">
@@ -19,6 +27,8 @@ export default async function Parametres() {
           date d&apos;effet; les anciens restent inchangés.
         </p>
       </header>
+
+      <AvertissementCle etat={cleGarmin.etat} />
 
       {SPORTS_PARAMETRES.map((sport) => (
         <SectionSport key={sport} sport={sport} donnees={parSport[sport]} date={date} />
@@ -44,6 +54,22 @@ export default async function Parametres() {
               parSport.velo.enVigueur?.zones.fc.some((z) => z.estimee) ?? true
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card id="garmin">
+        <CardHeader>
+          <CardTitle className="text-lg">Garmin</CardTitle>
+          <CardDescription>
+            Clé API personnelle Garmin : la clé elle-même reste dans les variables
+            d&apos;environnement du serveur (GARMIN_API_KEY).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <FormulaireExpirationGarmin date={cleGarmin.date} />
+          <Link href="/parametres/garmin" className={buttonVariants({ variant: "outline", size: "lg", className: "w-fit" })}>
+            Diagnostic Garmin
+          </Link>
         </CardContent>
       </Card>
     </main>

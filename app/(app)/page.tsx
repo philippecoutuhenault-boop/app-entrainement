@@ -1,3 +1,4 @@
+import { AvertissementCle } from "@/components/garmin/avertissement-cle";
 import {
   Card,
   CardContent,
@@ -5,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { lireExpirationCle } from "@/lib/garmin/cle";
 
 const modules = [
   { titre: "Données", texte: "Import .FIT, carnet Excel et synchro Garmin." },
@@ -12,7 +14,8 @@ const modules = [
   { titre: "Récupération", texte: "VFC, sommeil, Body Battery et FC au repos." },
 ];
 
-export default function Accueil() {
+export default async function Accueil() {
+  const { etat } = await lireExpirationCle();
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8 sm:py-12">
       <header className="flex flex-col gap-2">
@@ -23,6 +26,8 @@ export default function Accueil() {
           L&apos;app mesure et signale. Tu décides.
         </p>
       </header>
+
+      <AvertissementCle etat={etat} />
 
       <ul className="flex flex-col gap-3">
         {modules.map((m) => (
@@ -41,7 +46,7 @@ export default function Accueil() {
 
       <Card size="sm">
         <CardContent className="text-sm text-muted-foreground">
-          Projet en construction : phase 1, sous-étape 1d (import de fichiers .FIT).
+          Projet en construction : phase 1, sous-étape 1e (connexion Garmin et page de diagnostic).
         </CardContent>
       </Card>
     </main>
