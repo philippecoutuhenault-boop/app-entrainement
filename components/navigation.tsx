@@ -6,17 +6,26 @@ import { cn } from "cn";
 
 const LIENS = [
   { href: "/", libelle: "Accueil" },
+  { href: "/activites", libelle: "Activités" },
+  { href: "/import", libelle: "Import" },
   { href: "/parametres", libelle: "Paramètres" },
 ] as const;
 
 /** Navigation principale : cibles d'au moins 44 px, lisible sur téléphone. */
 export function Navigation() {
-  const chemin = usePathname();
+  return <LiensNavigation chemin={usePathname()} />;
+}
+
+/**
+ * Liens sans page active, le temps que le chemin soit connu (routes dynamiques
+ * comme /activites/[id], où usePathname n'est disponible qu'à l'exécution).
+ */
+export function LiensNavigation({ chemin }: { chemin: string | null }) {
   return (
     <nav aria-label="Navigation principale">
       <ul className="flex items-center gap-1">
         {LIENS.map((l) => {
-          const actif = l.href === "/" ? chemin === "/" : chemin.startsWith(l.href);
+          const actif = chemin !== null && (l.href === "/" ? chemin === "/" : chemin.startsWith(l.href));
           return (
             <li key={l.href}>
               <Link
