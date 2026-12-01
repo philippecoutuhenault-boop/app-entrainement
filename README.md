@@ -61,7 +61,7 @@ Le test crée une base jetable, imite le minimum de Supabase (`tests/db/supabase
 
 Appliquer sur Supabase : `npm run db:bundle`, puis coller `supabase/supabase-complet.sql` dans l'éditeur SQL de Supabase (une seule transaction).
 
-Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c).
+Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`).
 
 ## Paramètres : seuils et zones
 
@@ -82,3 +82,14 @@ Réglages Supabase (Authentication) :
 2. **Users** : « Add user » avec ton courriel (Auto Confirm).
 3. **URL Configuration** : Site URL = URL de production Vercel; Redirect URLs = `https://<production>/**`, `https://*-<équipe>.vercel.app/**` (aperçus) et `http://localhost:3000/**`.
 4. **Emails > Magic Link** : remplacer le lien du modèle par `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`. `RedirectTo` vaut déjà `…/auth/confirm?next=…` : le lien ramène au bon site (production, aperçu ou local) et marche même si le courriel s'ouvre dans un autre navigateur que celui de la demande.
+
+## Import de fichiers .FIT
+
+- Page `/import` : glisser-déposer (ordinateur) ou « Choisir des fichiers .FIT » (téléphone), plusieurs fichiers à la fois, 4 Mo au maximum chacun. Résumé par fichier : importé, doublon ou erreur.
+- Lecture avec `@garmin/fitsdk` (`lib/fit/`) : durée (`total_timer_time`), temps écoulé, distance et D+ viennent du message « session », comme Garmin Connect, sans recalcul. FC moyenne et max, puissance moyenne et normalisée si présentes.
+- Sports : course, trail (course + sous-sport trail), vélo route, home-trainer (vélo intérieur ou virtuel), natation (piscine ou eau libre), musculation, randonnée, autre.
+- Temps en zones FC (`lib/metrics/temps-en-zones.ts`) avec les zones en vigueur à la date (`getZonesAt`) : pauses exclues, secondes sans FC comptées à part, sous Z1 compté en Z1, au-dessus de la FC max en Z5. Sans zones FC (natation), aucune zone et pas d'erreur.
+- Doublon : même heure de début à 60 s près et même famille de sport (course et trail ensemble, vélo route et home-trainer ensemble). Règle en SQL (`trouver_doublon`), reprise par la synchro Garmin (1e).
+- Le fichier brut va dans le bucket privé `fichiers-fit` (`<utilisateur>/<sha-256>.fit`); l'activité et ses flux compressés (`activity_streams`, gzip-JSON) sont enregistrés en une transaction (`importer_activite`).
+- Pages `/activites` (liste) et `/activites/[id]` (détail et temps en zones).
+- Tests : `tests/fit/` compare chaque fixture à `tests/fixtures/garmin-reference.md` (à 1 % près).
