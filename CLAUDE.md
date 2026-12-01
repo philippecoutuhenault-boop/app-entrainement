@@ -9,4 +9,5 @@
 - Pas d'accès réseau à Supabase ni à Garmin depuis la session : tester avec PostgreSQL local, tests/fixtures/ et des réponses simulées.
 - Avant de terminer une tâche : npm run lint, npm run typecheck, npm test doivent passer.
 - Travailler par petites étapes, avec un commit par fonction.
+- Ne jamais commiter les fichiers de plan (ex. `.claude/plans/*.md`) : ils restent hors du dépôt.
 - Règle produit : l'app ne génère, ne prescrit et ne modifie jamais une séance. Elle mesure et signale; Philippe décide.

@@ -70,6 +70,61 @@ begin
   if n <> 1 then raise exception 'propriétaire : mise à jour refusée'; end if;
 end;
 $$;
+
+-- 4b. Nouveau seuil de course daté : course + trail + randonnée, anciens seuils intacts.
+do $$
+declare n integer; v_id uuid; v_avant text; v_apres text;
+begin
+  select string_agg(t.sport || t.date_effet || z.type || z.numero || z.min || '-' || z.max, ',' order by t.sport, z.type, z.numero)
+    into v_avant from public.thresholds t join public.zones z on z.threshold_id = t.id;
+
+  v_id := public.ajouter_seuil(
+    '{"sport": "course", "date_effet": "2027-01-15", "fc_max": 198, "lt1_fc": 164, "lt2_fc": 183,
+      "lt1_allure_kmh": 14.3, "lt2_allure_kmh": 17.2, "source": "Test lactate, janvier 2027"}',
+    '[{"type": "fc", "numero": 1, "min": 124, "max": 143},
+      {"type": "fc", "numero": 2, "min": 144, "max": 164},
+      {"type": "fc", "numero": 3, "min": 165, "max": 177},
+      {"type": "fc", "numero": 4, "min": 178, "max": 185},
+      {"type": "fc", "numero": 5, "min": 186, "max": 198},
+      {"type": "allure", "numero": 1, "min": null, "max": 12.8},
+      {"type": "allure", "numero": 2, "min": 12.8, "max": 14.3},
+      {"type": "allure", "numero": 3, "min": 14.3, "max": 16.2},
+      {"type": "allure", "numero": 4, "min": 16.2, "max": 17.7},
+      {"type": "allure", "numero": 5, "min": 17.7, "max": null}]');
+
+  if (select sport from public.thresholds where id = v_id) <> 'course' then
+    raise exception 'ajouter_seuil : doit renvoyer le seuil de course';
+  end if;
+  select count(*) into n from public.thresholds where date_effet = '2027-01-15';
+  if n <> 3 then raise exception 'ajouter_seuil : 3 seuils attendus (course, trail, randonnée), % créés', n; end if;
+  select count(*) into n from public.zones where threshold_id = v_id;
+  if n <> 10 then raise exception 'ajouter_seuil : 10 zones de course attendues, % créées', n; end if;
+  select count(*) into n from public.zones z join public.thresholds t on t.id = z.threshold_id
+    where t.date_effet = '2027-01-15' and t.sport in ('trail', 'randonnee') and z.type = 'fc';
+  if n <> 10 then raise exception 'ajouter_seuil : 5 zones FC attendues pour trail et randonnée, % créées', n; end if;
+  if exists (select 1 from public.zones z join public.thresholds t on t.id = z.threshold_id
+             where t.date_effet = '2027-01-15' and t.sport <> 'course' and z.type <> 'fc') then
+    raise exception 'ajouter_seuil : zones d''allure copiées hors de la course';
+  end if;
+
+  select string_agg(t.sport || t.date_effet || z.type || z.numero || z.min || '-' || z.max, ',' order by t.sport, z.type, z.numero)
+    into v_apres from public.thresholds t join public.zones z on z.threshold_id = t.id
+    where t.date_effet <> '2027-01-15';
+  if v_avant <> v_apres then raise exception 'ajouter_seuil : un ancien seuil a changé'; end if;
+
+  -- Même sport et même date : refusé en entier (aucune ligne partielle).
+  begin
+    perform public.ajouter_seuil('{"sport": "course", "date_effet": "2027-01-15", "fc_max": 199}', '[]');
+    raise exception 'ajouter_seuil : doublon de date accepté';
+  exception when unique_violation then null;
+  end;
+  select count(*) into n from public.thresholds where date_effet = '2027-01-15';
+  if n <> 3 then raise exception 'ajouter_seuil : doublon partiellement enregistré'; end if;
+
+  -- On retire le seuil de test pour ne pas fausser les vérifications suivantes.
+  delete from public.thresholds where date_effet = '2027-01-15';
+end;
+$$;
 reset role;
 
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
@@ -121,6 +176,13 @@ begin
   perform 1 from public.races;
   raise exception 'anon : lecture de races permise';
 exception when insufficient_privilege then null;  -- droits retirés, attendu
+end;
+$$;
+do $$
+begin
+  perform public.ajouter_seuil('{"sport": "velo", "date_effet": "2027-01-01"}', '[]');
+  raise exception 'anon : ajouter_seuil permis';
+exception when insufficient_privilege then null;  -- exécution retirée, attendu
 end;
 $$;
 reset role;

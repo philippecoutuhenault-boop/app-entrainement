@@ -1,0 +1,38 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "cn";
+
+const LIENS = [
+  { href: "/", libelle: "Accueil" },
+  { href: "/parametres", libelle: "Paramètres" },
+] as const;
+
+/** Navigation principale : cibles d'au moins 44 px, lisible sur téléphone. */
+export function Navigation() {
+  const chemin = usePathname();
+  return (
+    <nav aria-label="Navigation principale">
+      <ul className="flex items-center gap-1">
+        {LIENS.map((l) => {
+          const actif = l.href === "/" ? chemin === "/" : chemin.startsWith(l.href);
+          return (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                aria-current={actif ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+                  actif && "bg-muted text-foreground",
+                )}
+              >
+                {l.libelle}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
