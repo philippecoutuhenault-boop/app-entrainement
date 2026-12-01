@@ -127,6 +127,71 @@ end;
 $$;
 reset role;
 
+-- 4c. Import .FIT : doublons à 60 s près dans la même famille de sport, flux décodés.
+-- (Activité existante de la section 4 : course, 2026-11-28 07:00-05.)
+set role authenticated;
+do $$
+declare r jsonb; v_existante uuid; v_id uuid; n integer;
+begin
+  select id into v_existante from public.activities where id_externe = 'test-1';
+
+  if public.trouver_doublon('2026-11-28 07:00:59-05', 'course') is distinct from v_existante then
+    raise exception 'doublon : même sport à 59 s non détecté';
+  end if;
+  if public.trouver_doublon('2026-11-28 06:59:01-05', 'trail') is distinct from v_existante then
+    raise exception 'doublon : trail et course (même famille) non détectés';
+  end if;
+  if public.trouver_doublon('2026-11-28 07:01:01-05', 'course') is not null then
+    raise exception 'doublon : 61 s d''écart pris pour un doublon';
+  end if;
+  if public.trouver_doublon('2026-11-28 07:00:00-05', 'home_trainer') is not null then
+    raise exception 'doublon : autre sport pris pour un doublon';
+  end if;
+
+  r := public.importer_activite(
+    '{"source": "fit", "id_externe": "sha-a", "debut": "2026-11-28T12:00:30Z", "sport": "course", "duree_s": 60}',
+    null);
+  if r ->> 'statut' <> 'doublon' or (r ->> 'id')::uuid <> v_existante then
+    raise exception 'importer_activite : doublon attendu, reçu %', r;
+  end if;
+
+  r := public.importer_activite(
+    '{"source": "fit", "id_externe": "sha-b", "debut": "2026-11-28T12:00:00Z", "sport": "home_trainer",
+      "duree_s": 5208, "duree_ecoulee_s": 5207, "distance_m": 47090.34, "denivele_pos_m": 390,
+      "fc_moy": 137, "fc_max": 161, "puissance_moy": 188,
+      "temps_par_zone": {"fc": {"1": 5000, "2": 208, "3": 0, "4": 0, "5": 0}, "avec_signal": 5208, "sans_signal": 0},
+      "fichier_fit": "x/sha-b.fit"}',
+    jsonb_build_object('nb_echantillons', 2, 'encodage', 'gzip-json',
+      'temps', encode('[0,1]'::bytea, 'base64'), 'fc', null, 'vitesse', null,
+      'puissance', encode('[200,210]'::bytea, 'base64'), 'altitude', null));
+  if r ->> 'statut' <> 'importe' then raise exception 'importer_activite : import attendu, reçu %', r; end if;
+  v_id := (r ->> 'id')::uuid;
+  if (select distance_m from public.activities where id = v_id) <> 47090.3
+     or (select temps_par_zone #>> '{fc,1}' from public.activities where id = v_id) <> '5000' then
+    raise exception 'importer_activite : valeurs mal enregistrées';
+  end if;
+  select count(*) into n from public.activity_streams
+    where activity_id = v_id and convert_from(puissance, 'UTF8') = '[200,210]' and fc is null;
+  if n <> 1 then raise exception 'importer_activite : flux mal enregistré'; end if;
+
+  -- Fichiers : seulement dans son propre dossier du bucket privé.
+  if (select public from storage.buckets where id = 'fichiers-fit') then
+    raise exception 'bucket fichiers-fit : doit être privé';
+  end if;
+  insert into storage.objects (bucket_id, name)
+    values ('fichiers-fit', current_setting('app.proprio') || '/sha-b.fit');
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('fichiers-fit', '00000000-0000-0000-0000-0000000000aa/piege.fit');
+    raise exception 'storage : écriture dans le dossier d''un autre acceptée';
+  exception when insufficient_privilege then null;  -- refus RLS attendu
+  end;
+
+  delete from public.activities where id = v_id;  -- le flux suit (cascade)
+end;
+$$;
+reset role;
+
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'intrus@example.test');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
@@ -139,6 +204,12 @@ begin
        + (select count(*) from public.activity_streams) + (select count(*) from public.wellness_daily)
     into n;
   if n <> 0 then raise exception 'intrus : 0 ligne attendue, % vues', n; end if;
+
+  select count(*) into n from storage.objects;
+  if n <> 0 then raise exception 'intrus : % fichier(s) .FIT vus', n; end if;
+  if public.trouver_doublon('2026-11-28 07:00:00-05', 'course') is not null then
+    raise exception 'intrus : doublon trouvé dans les activités du propriétaire';
+  end if;
 
   update public.races set nom = 'piraté';
   get diagnostics n = row_count;
@@ -182,6 +253,13 @@ do $$
 begin
   perform public.ajouter_seuil('{"sport": "velo", "date_effet": "2027-01-01"}', '[]');
   raise exception 'anon : ajouter_seuil permis';
+exception when insufficient_privilege then null;  -- exécution retirée, attendu
+end;
+$$;
+do $$
+begin
+  perform public.importer_activite('{"sport": "course"}', null);
+  raise exception 'anon : importer_activite permis';
 exception when insufficient_privilege then null;  -- exécution retirée, attendu
 end;
 $$;
