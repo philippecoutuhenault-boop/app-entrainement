@@ -24,7 +24,7 @@ export function Navigation() {
 export function LiensNavigation({ chemin }: { chemin: string | null }) {
   return (
     <nav aria-label="Navigation principale">
-      <ul className="flex items-center gap-1">
+      <ul className="flex flex-wrap items-center gap-1">
         {LIENS.map((l) => {
           const actif = chemin !== null && (l.href === "/" ? chemin === "/" : chemin.startsWith(l.href));
           return (
