@@ -66,7 +66,7 @@ function Resultat({ r }: { r: ResultatAppel }) {
             variant="outline"
             size="sm"
             onClick={() => telecharger(r, true)}
-            title="Retire latitude, longitude et tout champ contenant « lat », « lon » ou « position »"
+            title="Retire lat, lon, lng, latitude, longitude, les champs finissant par Latitude ou Longitude, et ceux contenant Position ou Polyline"
           >
             <Download aria-hidden data-icon="inline-start" />
             Télécharger (anonymisé)

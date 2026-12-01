@@ -58,12 +58,16 @@ export function nomFichier(pointAcces: string, corps: CorpsReponse, horodatage: 
 }
 
 /**
- * Champ de position à retirer avant de partager une réponse : latitude,
- * longitude et tout nom contenant « lat », « lon » ou « position »
- * (sans tenir compte de la casse). Volontairement large.
+ * Champ de position à retirer avant de partager une réponse (sans tenir
+ * compte de la casse) :
+ * - nom exact lat, lon, lng, latitude ou longitude;
+ * - nom qui se termine par Latitude ou Longitude (startLatitude, endLongitude…);
+ * - nom qui contient Position ou Polyline (geoPositions, geoPolylineDTO…).
+ * Les autres champs restent, pour que les exemples soient fidèles
+ * (calculatedRestingHeartRate, accumulatedXxx, relativeXxx…).
  */
 export function estChampPosition(nom: string): boolean {
-  return /lat|lon|position/i.test(nom);
+  return /^(lat|lon|lng)$|(latitude|longitude)$|position|polyline/i.test(nom);
 }
 
 /** Copie du JSON sans les champs de position, à toute profondeur. */

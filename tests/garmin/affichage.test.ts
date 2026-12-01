@@ -51,11 +51,39 @@ describe("nomFichier", () => {
 });
 
 describe("anonymiser", () => {
-  it("reconnaît les champs de position, sans tenir compte de la casse", () => {
-    for (const nom of ["latitude", "longitude", "startLatitude", "endLongitude", "lat", "lon", "Position", "positionLat"]) {
+  it("retire les noms exacts, les fins en Latitude/Longitude, et Position/Polyline", () => {
+    for (const nom of [
+      "lat",
+      "lon",
+      "lng",
+      "latitude",
+      "longitude",
+      "Latitude",
+      "startLatitude",
+      "endLongitude",
+      "maxLatitude",
+      "geoPositions",
+      "positionLat",
+      "geoPolylineDTO",
+      "polyline",
+    ]) {
       expect(estChampPosition(nom), nom).toBe(true);
     }
-    for (const nom of ["activityId", "distance", "averageHR", "startTimeLocal"]) {
+  });
+
+  it("garde les champs qui contiennent seulement « lat » ou « lon »", () => {
+    for (const nom of [
+      "calculatedRestingHeartRate",
+      "accumulatedStress",
+      "relativeEffort",
+      "platform",
+      "longestStreak",
+      "latestSpo2",
+      "lonely",
+      "latitudeSource",
+      "activityId",
+      "averageHR",
+    ]) {
       expect(estChampPosition(nom), nom).toBe(false);
     }
   });
@@ -65,14 +93,17 @@ describe("anonymiser", () => {
       activityId: 1,
       startLatitude: 45.5,
       startLongitude: -73.6,
-      summary: { distance: 10000, polyline: [{ lat: 45.5, lon: -73.6, time: 1 }] },
+      calculatedRestingHeartRate: 42,
+      summary: { distance: 10000, points: [{ lat: 45.5, lon: -73.6, lng: -73.6, time: 1 }] },
+      geoPolylineDTO: { polyline: [] },
       geoPositions: [[45.5, -73.6]],
       laps: [{ endLatitude: 45.6, averageHR: 150 }],
       nom: null,
     };
     expect(anonymiser(brut)).toEqual({
       activityId: 1,
-      summary: { distance: 10000, polyline: [{ time: 1 }] },
+      calculatedRestingHeartRate: 42,
+      summary: { distance: 10000, points: [{ time: 1 }] },
       laps: [{ averageHR: 150 }],
       nom: null,
     });
