@@ -8,6 +8,7 @@ const LIENS = [
   { href: "/", libelle: "Accueil" },
   { href: "/activites", libelle: "Activités" },
   { href: "/import", libelle: "Import" },
+  { href: "/synchro", libelle: "Synchro" },
   { href: "/parametres", libelle: "Paramètres" },
 ] as const;
 
