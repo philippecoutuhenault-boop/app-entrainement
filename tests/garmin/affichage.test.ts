@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activitesDeLaListe, nomFichier, texteCorps } from "@/lib/garmin/affichage";
+import { activitesDeLaListe, anonymiser, estChampPosition, nomFichier, texteCorps } from "@/lib/garmin/affichage";
 
 describe("activitesDeLaListe", () => {
   it("lit activityId, activityName et startTimeLocal", () => {
@@ -47,5 +47,42 @@ describe("nomFichier", () => {
         "t",
       ),
     ).toBe("garmin-download-123-t.zip");
+  });
+});
+
+describe("anonymiser", () => {
+  it("reconnaît les champs de position, sans tenir compte de la casse", () => {
+    for (const nom of ["latitude", "longitude", "startLatitude", "endLongitude", "lat", "lon", "Position", "positionLat"]) {
+      expect(estChampPosition(nom), nom).toBe(true);
+    }
+    for (const nom of ["activityId", "distance", "averageHR", "startTimeLocal"]) {
+      expect(estChampPosition(nom), nom).toBe(false);
+    }
+  });
+
+  it("retire les champs de position à toute profondeur, garde le reste", () => {
+    const brut = {
+      activityId: 1,
+      startLatitude: 45.5,
+      startLongitude: -73.6,
+      summary: { distance: 10000, polyline: [{ lat: 45.5, lon: -73.6, time: 1 }] },
+      geoPositions: [[45.5, -73.6]],
+      laps: [{ endLatitude: 45.6, averageHR: 150 }],
+      nom: null,
+    };
+    expect(anonymiser(brut)).toEqual({
+      activityId: 1,
+      summary: { distance: 10000, polyline: [{ time: 1 }] },
+      laps: [{ averageHR: 150 }],
+      nom: null,
+    });
+  });
+
+  it("ne modifie pas l'original et laisse les valeurs simples intactes", () => {
+    const brut = { latitude: 1, a: [1, "x"] };
+    anonymiser(brut);
+    expect(brut).toEqual({ latitude: 1, a: [1, "x"] });
+    expect(anonymiser(3)).toBe(3);
+    expect(anonymiser([{ lat: 1 }])).toEqual([{}]);
   });
 });

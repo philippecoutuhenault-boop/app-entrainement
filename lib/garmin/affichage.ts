@@ -56,3 +56,25 @@ export function nomFichier(pointAcces: string, corps: CorpsReponse, horodatage: 
   const extension = corps.type === "binaire" ? "zip" : corps.type === "json" ? "json" : "txt";
   return `${base}-${horodatage}.${extension}`;
 }
+
+/**
+ * Champ de position à retirer avant de partager une réponse : latitude,
+ * longitude et tout nom contenant « lat », « lon » ou « position »
+ * (sans tenir compte de la casse). Volontairement large.
+ */
+export function estChampPosition(nom: string): boolean {
+  return /lat|lon|position/i.test(nom);
+}
+
+/** Copie du JSON sans les champs de position, à toute profondeur. */
+export function anonymiser(valeur: unknown): unknown {
+  if (Array.isArray(valeur)) return valeur.map(anonymiser);
+  if (valeur && typeof valeur === "object") {
+    return Object.fromEntries(
+      Object.entries(valeur)
+        .filter(([cle]) => !estChampPosition(cle))
+        .map(([cle, v]) => [cle, anonymiser(v)]),
+    );
+  }
+  return valeur;
+}

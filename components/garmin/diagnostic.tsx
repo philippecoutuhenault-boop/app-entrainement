@@ -6,7 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { appelAdresse, appelDiagnostic, type ReponseDiagnostic } from "@/lib/garmin/actions-diagnostic";
-import { activitesDeLaListe, nomFichier, texteCorps, type ActiviteListee } from "@/lib/garmin/affichage";
+import {
+  activitesDeLaListe,
+  anonymiser,
+  nomFichier,
+  texteCorps,
+  type ActiviteListee,
+} from "@/lib/garmin/affichage";
 import type { ResultatAppel } from "@/lib/garmin/client";
 import { POINTS_ACCES, TYPES_DIAGNOSTIC, type TypeDiagnostic } from "@/lib/garmin/points-acces";
 
@@ -22,19 +28,21 @@ function horodatage(): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-function telecharger(r: ResultatAppel) {
+function telecharger(r: ResultatAppel, anonyme = false) {
+  if (anonyme && r.corps.type !== "json") return;
+  const corps = anonyme && r.corps.type === "json" ? { type: "json" as const, valeur: anonymiser(r.corps.valeur) } : r.corps;
   const blob =
     r.corps.type === "binaire"
       ? new Blob([Uint8Array.from(atob(r.corps.base64), (c) => c.charCodeAt(0))], {
           type: r.typeContenu ?? "application/octet-stream",
         })
-      : new Blob([texteCorps(r.corps)], {
-          type: r.corps.type === "json" ? "application/json" : "text/plain",
+      : new Blob([texteCorps(corps)], {
+          type: corps.type === "json" ? "application/json" : "text/plain",
         });
   const url = URL.createObjectURL(blob);
   const lien = document.createElement("a");
   lien.href = url;
-  lien.download = nomFichier(r.pointAcces, r.corps, horodatage());
+  lien.download = nomFichier(r.pointAcces, corps, anonyme ? `${horodatage()}-anonymise` : horodatage());
   lien.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -53,6 +61,17 @@ function Resultat({ r }: { r: ResultatAppel }) {
           <Download aria-hidden data-icon="inline-start" />
           Télécharger
         </Button>
+        {r.corps.type === "json" && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => telecharger(r, true)}
+            title="Retire latitude, longitude et tout champ contenant « lat », « lon » ou « position »"
+          >
+            <Download aria-hidden data-icon="inline-start" />
+            Télécharger (anonymisé)
+          </Button>
+        )}
       </div>
       <code className="text-xs break-all">GET {r.pointAcces}</code>
       {r.message && <p className="text-sm font-medium text-destructive">{r.message}</p>}
