@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aujourdhui, dateLocale, estDateValide } from "@/lib/dates";
+import { ajouterJours, aujourdhui, dateLocale, estDateValide, joursEntre } from "@/lib/dates";
 
 describe("dates (America/Toronto)", () => {
   it("prend le jour local de Toronto, pas celui d'UTC", () => {
@@ -16,5 +16,15 @@ describe("dates (America/Toronto)", () => {
     expect(estDateValide("2027-02-29")).toBe(false);
     expect(estDateValide("2026-4-1")).toBe(false);
     expect(estDateValide("")).toBe(false);
+  });
+
+  it("ajoute des jours et compte l'écart, à travers les mois et les années", () => {
+    expect(ajouterJours("2026-12-01", -2)).toBe("2026-11-29");
+    expect(ajouterJours("2026-12-31", 1)).toBe("2027-01-01");
+    expect(ajouterJours("2028-02-28", 1)).toBe("2028-02-29");
+    expect(joursEntre("2026-12-01", "2026-12-08")).toBe(7);
+    expect(joursEntre("2026-12-08", "2026-12-01")).toBe(-7);
+    // Changement d'heure (2027-03-14) sans effet : dates de calendrier.
+    expect(joursEntre("2027-03-13", "2027-03-15")).toBe(2);
   });
 });
