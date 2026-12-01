@@ -27,3 +27,18 @@ export function estDateValide(texte: string): boolean {
   const d = new Date(Date.UTC(a, mo - 1, j));
   return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j;
 }
+
+/** Ajoute (ou retire) des jours de calendrier à une date AAAA-MM-JJ. */
+export function ajouterJours(date: string, jours: number): string {
+  const [a, m, j] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(a, m - 1, j + jours)).toISOString().slice(0, 10);
+}
+
+/** Nombre de jours de calendrier de « debut » à « fin » (négatif si fin est avant). */
+export function joursEntre(debut: string, fin: string): number {
+  const ms = (d: string) => {
+    const [a, m, j] = d.split("-").map(Number) as [number, number, number];
+    return Date.UTC(a, m - 1, j);
+  };
+  return Math.round((ms(fin) - ms(debut)) / 86_400_000);
+}

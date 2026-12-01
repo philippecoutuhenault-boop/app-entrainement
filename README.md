@@ -93,3 +93,13 @@ Réglages Supabase (Authentication) :
 - Le fichier brut va dans le bucket privé `fichiers-fit` (`<utilisateur>/<sha-256>.fit`); l'activité et ses flux compressés (`activity_streams`, gzip-JSON) sont enregistrés en une transaction (`importer_activite`).
 - Pages `/activites` (liste) et `/activites/[id]` (détail et temps en zones).
 - Tests : `tests/fit/` compare chaque fixture à `tests/fixtures/garmin-reference.md` (à 1 % près).
+
+## Garmin : connexion et diagnostic (1e-1)
+
+- Client côté serveur (`lib/garmin/`) pour l'API personnelle Garmin (`https://personal.connectapi.garmin.com`), en lecture seule. Pas encore de synchro.
+- Jeton : `POST /personalapitoken-service/personal-api/personal-api-key/token` avec `Authorization: ApiKey <GARMIN_API_KEY>`; réponse = JWT en texte brut, valide 24 h, sans jeton de rafraîchissement. Gardé en mémoire du serveur seulement (jamais en base, en cookie ni dans le navigateur), redemandé quand il reste moins d'une heure. Les appels de données envoient `Authorization: Bearer <jeton>`.
+- 401 : le client redemande un jeton et réessaie une fois; s'il est encore refusé, le message est « Clé Garmin expirée ou invalide ».
+- Page `/parametres/garmin` (« Diagnostic Garmin », connexion obligatoire) : un bouton par type de données (activités des 3 derniers jours, fichier .FIT d'une activité, résumé quotidien, sommeil, VFC, Body Battery, FC au repos) et une adresse à saisie libre, limitée à l'hôte Garmin. Chaque appel montre le point d'accès, le code HTTP et la réponse brute, avec un bouton « Télécharger » (.json, ou .zip pour le .FIT). Rien n'est enregistré.
+- Points d'accès (`lib/garmin/points-acces.ts`) : il n'y a pas encore de `docs/garmin-api/openapi.json`; les chemins viennent du client Python officiel de Garmin (`garmin/connect-personal-api-python`). À confirmer avec la page de diagnostic, puis copier des réponses anonymisées dans `tests/fixtures/garmin/`.
+- Date d'expiration de la clé : champ dans Paramètres, enregistré dans les métadonnées du compte Supabase Auth (`garmin_cle_expiration`), donc **aucune migration SQL**. Un avertissement apparaît sur l'accueil, dans Paramètres et dans le diagnostic 7 jours avant, puis après l'expiration.
+- Tests : `tests/garmin/` avec un `fetch` simulé (aucun appel réseau).
