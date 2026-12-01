@@ -10,7 +10,6 @@ import { cleGarminConfiguree } from "@/lib/garmin/serveur";
 import { lireDerniereSynchro } from "@/lib/garmin/synchro.server";
 
 export const metadata: Metadata = { title: "État de la synchro · App d'entraînement" };
-export const dynamic = "force-dynamic";
 
 function Ligne({ libelle, children }: { libelle: string; children: React.ReactNode }) {
   return (

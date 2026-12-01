@@ -2,9 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifierSecretCron } from "@/lib/garmin/secret-cron";
 import { lancerSynchroGarmin } from "@/lib/garmin/synchro.server";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-/** Plusieurs .FIT à télécharger : on laisse jusqu'à 60 s. */
+/** Plusieurs .FIT à télécharger : on laisse jusqu'à 60 s (runtime Node, dynamique : lit les en-têtes). */
 export const maxDuration = 60;
 
 /**
