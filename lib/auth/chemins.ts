@@ -1,5 +1,8 @@
-/** Pages accessibles sans être connecté. */
-export const CHEMINS_PUBLICS = ["/login", "/auth/confirm"] as const;
+/**
+ * Pages accessibles sans être connecté. /api/cron : tâches Vercel Cron, qui
+ * n'ont pas de session et se protègent elles-mêmes avec CRON_SECRET.
+ */
+export const CHEMINS_PUBLICS = ["/login", "/auth/confirm", "/api/cron"] as const;
 
 export function estCheminPublic(chemin: string): boolean {
   return CHEMINS_PUBLICS.some((p) => chemin === p || chemin.startsWith(`${p}/`));
