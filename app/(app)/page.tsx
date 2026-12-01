@@ -1,4 +1,5 @@
 import { AvertissementCle } from "@/components/garmin/avertissement-cle";
+import { BoutonSynchro } from "@/components/garmin/bouton-synchro";
 import {
   Card,
   CardContent,
@@ -29,6 +30,8 @@ export default async function Accueil() {
 
       <AvertissementCle etat={etat} />
 
+      <BoutonSynchro />
+
       <ul className="flex flex-col gap-3">
         {modules.map((m) => (
           <li key={m.titre}>
@@ -46,7 +49,7 @@ export default async function Accueil() {
 
       <Card size="sm">
         <CardContent className="text-sm text-muted-foreground">
-          Projet en construction : phase 1, sous-étape 1e (connexion Garmin et page de diagnostic).
+          Projet en construction : phase 1, sous-étape 1e (synchro Garmin chaque matin vers 6 h, 7 h l&apos;été).
         </CardContent>
       </Card>
     </main>
