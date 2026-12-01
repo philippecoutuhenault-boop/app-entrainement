@@ -192,6 +192,68 @@ end;
 $$;
 reset role;
 
+-- 4d. Synchro Garmin (clé secrète, sans session) : même règle de doublon que l'import .FIT,
+-- identifiant Garmin déjà connu, santé mise à jour sans doublon.
+set request.jwt.claim.sub = '';
+set role service_role;
+do $$
+declare r jsonb; v_existante uuid; v_id uuid; n integer; v_proprio uuid := current_setting('app.proprio')::uuid;
+begin
+  select id into v_existante from public.activities where id_externe = 'test-1';
+
+  if public.trouver_doublon_pour(v_proprio, '2026-11-28 07:00:30-05', 'trail') is distinct from v_existante then
+    raise exception 'synchro : doublon à 30 s (même famille) non détecté';
+  end if;
+
+  -- Activité déjà présente (ex. importée par .FIT) : la version Garmin n'est pas ajoutée.
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "111", "debut": "2026-11-28T12:00:30Z", "sport": "course", "duree_s": 60}',
+    null);
+  if r ->> 'statut' <> 'doublon' or (r ->> 'id')::uuid <> v_existante then
+    raise exception 'synchro : doublon attendu, reçu %', r;
+  end if;
+
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "222", "debut": "2026-11-29T18:42:34Z", "sport": "course", "duree_s": 3704}',
+    jsonb_build_object('nb_echantillons', 1, 'temps', encode('[0]'::bytea, 'base64')));
+  if r ->> 'statut' <> 'importe' then raise exception 'synchro : import attendu, reçu %', r; end if;
+  v_id := (r ->> 'id')::uuid;
+  if (select user_id from public.activities where id = v_id) <> v_proprio
+     or (select user_id from public.activity_streams where activity_id = v_id) <> v_proprio then
+    raise exception 'synchro : activité ou flux sans le bon propriétaire';
+  end if;
+
+  -- Même identifiant Garmin, début différent : doublon par identifiant externe.
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "222", "debut": "2026-11-29T20:00:00Z", "sport": "course", "duree_s": 1}',
+    null);
+  if r ->> 'statut' <> 'doublon' or (r ->> 'id')::uuid <> v_id then
+    raise exception 'synchro : doublon par identifiant Garmin attendu, reçu %', r;
+  end if;
+
+  begin
+    perform public.importer_activite_pour(null, '{"source": "garmin", "debut": "2026-11-29T00:00:00Z", "sport": "course", "duree_s": 1}', null);
+    raise exception 'synchro : import sans utilisateur accepté';
+  exception when null_value_not_allowed then null;
+  end;
+
+  -- Santé : la même journée deux fois = une ligne, mise à jour; une valeur absente n'efface rien.
+  insert into public.wellness_daily (user_id, date, fc_repos, sommeil_duree_s)
+    values (v_proprio, '2026-11-30', 43, 26580)
+    on conflict (user_id, date) do update set fc_repos = excluded.fc_repos, sommeil_duree_s = excluded.sommeil_duree_s;
+  insert into public.wellness_daily (user_id, date, fc_repos, vfc_rmssd)
+    values (v_proprio, '2026-11-30', 44, 88)
+    on conflict (user_id, date) do update set fc_repos = excluded.fc_repos, vfc_rmssd = excluded.vfc_rmssd;
+  select count(*) into n from public.wellness_daily
+    where date = '2026-11-30' and fc_repos = 44 and vfc_rmssd = 88 and sommeil_duree_s = 26580;
+  if n <> 1 then raise exception 'synchro : journée de santé dupliquée ou mal mise à jour'; end if;
+
+  delete from public.activities where id = v_id;
+  delete from public.wellness_daily where date = '2026-11-30';
+end;
+$$;
+reset role;
+
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'intrus@example.test');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
@@ -210,6 +272,16 @@ begin
   if public.trouver_doublon('2026-11-28 07:00:00-05', 'course') is not null then
     raise exception 'intrus : doublon trouvé dans les activités du propriétaire';
   end if;
+
+  if public.trouver_doublon_pour(v_proprio, '2026-11-28 07:00:00-05', 'course') is not null then
+    raise exception 'intrus : doublon trouvé chez le propriétaire en passant son identifiant';
+  end if;
+  begin
+    perform public.importer_activite_pour(v_proprio,
+      '{"source": "garmin", "id_externe": "999", "debut": "2026-10-01T00:00:00Z", "sport": "course", "duree_s": 1}', null);
+    raise exception 'intrus : import chez le propriétaire accepté';
+  exception when insufficient_privilege then null;  -- refus RLS attendu
+  end;
 
   update public.races set nom = 'piraté';
   get diagnostics n = row_count;
@@ -260,6 +332,13 @@ do $$
 begin
   perform public.importer_activite('{"sport": "course"}', null);
   raise exception 'anon : importer_activite permis';
+exception when insufficient_privilege then null;  -- exécution retirée, attendu
+end;
+$$;
+do $$
+begin
+  perform public.importer_activite_pour(gen_random_uuid(), '{"sport": "course"}', null);
+  raise exception 'anon : importer_activite_pour permis';
 exception when insufficient_privilege then null;  -- exécution retirée, attendu
 end;
 $$;

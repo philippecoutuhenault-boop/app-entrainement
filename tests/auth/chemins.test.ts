@@ -7,6 +7,12 @@ describe("estCheminPublic", () => {
     expect(estCheminPublic("/auth/confirm")).toBe(true);
   });
 
+  it("laisse passer les tâches Vercel Cron (protégées par CRON_SECRET)", () => {
+    expect(estCheminPublic("/api/cron/garmin")).toBe(true);
+    expect(estCheminPublic("/api/cronx")).toBe(false);
+    expect(estCheminPublic("/api/autre")).toBe(false);
+  });
+
   it("protège toutes les autres pages", () => {
     expect(estCheminPublic("/")).toBe(false);
     expect(estCheminPublic("/parametres")).toBe(false);

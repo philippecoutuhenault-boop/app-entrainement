@@ -8,6 +8,10 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then
     create role authenticated nologin noinherit;
   end if;
+  -- Clé secrète (synchro Garmin par Vercel Cron) : contourne la RLS, comme sur Supabase.
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    create role service_role nologin noinherit bypassrls;
+  end if;
 end;
 $$;
 
@@ -70,7 +74,12 @@ grant select, insert, update, delete on storage.objects to authenticated;
 
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant usage on schema auth to service_role;
+grant execute on function auth.uid() to service_role;
+-- Comme Supabase : service_role a tous les droits sur les tables de public.
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to service_role;
 -- Supabase accorde souvent par défaut tous les droits sur public à anon : on l'imite
 -- pour vérifier que les migrations les retirent bien.
 alter default privileges in schema public

@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { importerOctetsFit } from "@/lib/activites/import-commun";
+import { depotMemoire } from "./depot-memoire";
+
+const fit = new Uint8Array(readFileSync(path.join(__dirname, "..", "fixtures", "course-2026-11-29.fit")));
+const DEBUT = new Date("2026-11-29T18:42:34Z");
+
+describe("importerOctetsFit", () => {
+  it("importe un .FIT : fichier brut téléversé, identifiant externe = sha-256", async () => {
+    const m = depotMemoire();
+    const r = await importerOctetsFit(fit, m.depot, { source: "fit" });
+    expect(r.statut).toBe("importe");
+    expect(m.activites).toHaveLength(1);
+    expect(m.activites[0]?.source).toBe("fit");
+    expect(m.activites[0]?.id_externe).toMatch(/^[0-9a-f]{64}$/);
+    expect(m.televersements).toEqual([`utilisateur-1/${m.activites[0]?.id_externe}.fit`]);
+  });
+
+  it("garde la source et l'identifiant Garmin pour la synchro", async () => {
+    const m = depotMemoire();
+    const r = await importerOctetsFit(fit, m.depot, { source: "garmin", idExterne: "25239421358" });
+    expect(r.statut).toBe("importe");
+    expect(m.activites[0]).toMatchObject({ source: "garmin", id_externe: "25239421358", sport: "course" });
+  });
+
+  it("doublon à 60 s près : rien n'est téléversé ni ajouté", async () => {
+    const m = depotMemoire([
+      { source: "fit", id_externe: "sha", debut: new Date(DEBUT.getTime() + 45_000), sport: "trail" },
+    ]);
+    const r = await importerOctetsFit(fit, m.depot, { source: "garmin", idExterne: "25239421358" });
+    expect(r).toMatchObject({ statut: "doublon", id: "existante-1" });
+    expect(m.activites).toHaveLength(1);
+    expect(m.televersements).toEqual([]);
+  });
+
+  it("fichier illisible : erreur claire", async () => {
+    const m = depotMemoire();
+    const r = await importerOctetsFit(new Uint8Array([1, 2, 3]), m.depot, { source: "fit" });
+    expect(r.statut).toBe("erreur");
+  });
+
+  it("échec d'enregistrement : le fichier téléversé est retiré", async () => {
+    const m = depotMemoire();
+    m.depot.importer = async () => {
+      throw new Error("base indisponible");
+    };
+    const console_ = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const r = await importerOctetsFit(fit, m.depot, { source: "fit" });
+    console_.mockRestore();
+    expect(r).toEqual({ statut: "erreur", message: "Enregistrement de l'activité impossible pour le moment. Réessaie." });
+    expect(m.fichiers.size).toBe(0);
+  });
+});
