@@ -114,9 +114,9 @@ export async function synchroniser(options: OptionsSynchro): Promise<ResultatSyn
         continue;
       }
       const imp = await importerOctetsFit(fit, depot, { source: "garmin", idExterne: a.idGarmin });
-      if (imp.statut === "importe") resultat.activites.ajoutees += 1;
-      else if (imp.statut === "doublon") resultat.activites.doublons += 1;
-      else noterErreur(`${libelleActivite(a)} : ${imp.message}`);
+      if (imp.statut === "erreur") noterErreur(`${libelleActivite(a)} : ${imp.message}`);
+      else if (imp.statut === "importe") resultat.activites.ajoutees += 1;
+      else resultat.activites.doublons += 1;
     }
   }
 

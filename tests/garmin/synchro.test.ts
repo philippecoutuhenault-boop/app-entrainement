@@ -18,7 +18,7 @@ const zipCourse = zipSync({ [`${ID_COURSE_29}_ACTIVITY.fit`]: fit });
 const json = (corps: unknown, status = 200) =>
   new Response(JSON.stringify(corps), { status, headers: { "content-type": "application/json" } });
 const zip = (octets: Uint8Array) =>
-  new Response(octets, { status: 200, headers: { "content-type": "application/zip" } });
+  new Response(Buffer.from(octets), { status: 200, headers: { "content-type": "application/zip" } });
 const vide = (status: number) => new Response(null, { status });
 
 /** Liste réduite à la course du 2026-11-29 (le seul .FIT disponible en fixture). */
