@@ -9,9 +9,6 @@ import { resumeDepuisFit, type ResumeActivite } from "@/lib/fit/resume";
 import { tempsEnZones, type Intervalle, type TempsParZone } from "@/lib/metrics/temps-en-zones";
 import type { Zone } from "@/lib/metrics/zones";
 
-/** Taille maximale d'un fichier envoyé (limite des requêtes Vercel : 4,5 Mo). */
-export const TAILLE_MAX_FIT = 4 * 1024 * 1024;
-
 export interface AnalyseFit {
   resume: ResumeActivite;
   flux: Flux;
@@ -86,9 +83,4 @@ export function construireImport(
     },
     flux: encoderFlux(analyse.flux),
   };
-}
-
-/** Le nom se termine-t-il par .fit (sans tenir compte de la casse) ? */
-export function estNomFit(nom: string): boolean {
-  return /\.fit$/i.test(nom.trim());
 }

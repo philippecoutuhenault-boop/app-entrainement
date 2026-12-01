@@ -2,13 +2,8 @@
 
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import {
-  analyserFit,
-  construireImport,
-  estNomFit,
-  TAILLE_MAX_FIT,
-  type AnalyseFit,
-} from "@/lib/activites/preparation";
+import { estNomFit, TAILLE_MAX_FIT } from "@/lib/activites/limites";
+import { analyserFit, construireImport, type AnalyseFit } from "@/lib/activites/preparation";
 import { exigerUtilisateur } from "@/lib/auth/session";
 import { dateLocale } from "@/lib/dates";
 import { ErreurFit } from "@/lib/fit/decodage";

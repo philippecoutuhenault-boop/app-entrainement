@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analyserFit, construireImport, estNomFit } from "@/lib/activites/preparation";
+import { estNomFit } from "@/lib/activites/limites";
+import { analyserFit, construireImport } from "@/lib/activites/preparation";
 import { decoderColonne } from "@/lib/fit/flux";
 import { zonesFc } from "@/lib/metrics/zones";
 import { lireFixture } from "../fit/reference";
