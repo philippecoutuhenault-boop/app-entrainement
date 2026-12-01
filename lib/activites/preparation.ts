@@ -39,7 +39,8 @@ export function calculerTempsParZone(analyse: AnalyseFit, zonesFc: readonly Zone
 
 /** Paramètre p_activite de importer_activite (noms de colonnes de activities). */
 export interface ActiviteAImporter {
-  source: "fit";
+  /** « fit » : import manuel; « garmin » : synchro (id_externe = id d'activité Garmin). */
+  source: "fit" | "garmin";
   id_externe: string;
   debut: string;
   sport: ResumeActivite["sport"];
@@ -60,12 +61,17 @@ const entier = (v: number | null) => (v === null ? null : Math.round(v));
 
 export function construireImport(
   analyse: AnalyseFit,
-  options: { idExterne: string; cheminFichier: string; zonesFc: readonly Zone[] },
+  options: {
+    source?: ActiviteAImporter["source"];
+    idExterne: string;
+    cheminFichier: string;
+    zonesFc: readonly Zone[];
+  },
 ): { activite: ActiviteAImporter; flux: FluxEncode } {
   const r = analyse.resume;
   return {
     activite: {
-      source: "fit",
+      source: options.source ?? "fit",
       id_externe: options.idExterne,
       debut: r.debut.toISOString(),
       sport: r.sport,
