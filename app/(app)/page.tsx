@@ -41,7 +41,7 @@ export default function Accueil() {
 
       <Card size="sm">
         <CardContent className="text-sm text-muted-foreground">
-          Projet en construction : phase 1, sous-étape 1c (paramètres : seuils et zones).
+          Projet en construction : phase 1, sous-étape 1d (import de fichiers .FIT).
         </CardContent>
       </Card>
     </main>
