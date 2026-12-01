@@ -170,6 +170,7 @@ Cinq modules. Chaque fonction est marquée de la phase où elle sera construite 
 - **Export de séances** (P5) : fichier .FIT (montre) et .ZWO (home-trainer).
 - **Courses et priorités A/B/C** (P2) : compte à rebours en semaines vers chaque course, affiché sur le tableau de bord.
 - **Blocs d'entraînement** (P3) : Philippe trace lui-même ses blocs (charge, décharge, affûtage) sur le calendrier et peut y inscrire une charge cible par semaine. L'app affiche l'écart entre cette cible et la charge planifiée ou réalisée, sans rien générer.
+- **Vue des semaines à venir** (P3) : tableau et graphique des 4 à 26 prochaines semaines (période réglable). Pour chaque semaine : heures, km, D+ et charge prévus, par sport et au total; charge cible du bloc en regard, avec l'écart; CTL, ATL et TSB projetées en fin de semaine; courses A/B/C en repère. Rien n'est généré automatiquement : la vue se calcule seulement à partir des séances que Philippe planifie et des cibles qu'il inscrit. Une semaine sans séance planifiée compte une charge de 0; sans cible inscrite, aucun écart n'est affiché. La charge des séances planifiées suit la règle « Charge estimée d'une séance planifiée » (voir Formules).
 - **Import du carnet Excel** (P1) : assistant qui associe les colonnes du fichier aux champs de l'app, avec un aperçu avant import.
 
 ### 2. Analyse de charge
@@ -220,6 +221,16 @@ Toutes les charges sont exprimées dans une seule unité équivalente au TSS, o�
 4. **Natation** : IF = vitesse / CSS (à mesurer). Tant que la CSS n'est pas mesurée, la charge vient du session-RPE.
    `sTSS = durée_h × IF³ × 100`
 5. **Session-RPE (musculation, natation sans montre, toute séance sans données fiables)** : charge = durée (min) × RPE × k. Valeur de départ : k = 0,2. Le facteur k est ensuite recalibré automatiquement par régression sur les séances qui ont à la fois une hrTSS et un RPE.
+
+### Charge estimée d'une séance planifiée
+
+Une séance planifiée reçoit une charge estimée avec les mêmes formules que les séances réalisées, selon le même ordre de priorité et les seuils en vigueur à la date prévue.
+
+- **Séance structurée** : somme des charges de chaque étape, chacune calculée à partir de sa durée et de sa cible.
+- **Séance non structurée** (ex. « sortie longue 2 h en Z2 ») : la formule du sport est appliquée à la durée prévue, avec une intensité constante égale au milieu de la zone cible (FC, allure ou puissance).
+- **Sans zone cible** : charge prévue saisie à la main, ou session-RPE à partir d'un RPE prévu.
+
+La projection de la CTL, de l'ATL et de la TSB repart des valeurs réelles du jour, puis applique les équations ci-dessous aux charges prévues, jour par jour (0 les jours sans séance planifiée).
 
 ### Forme, fatigue, fraîcheur
 
@@ -283,7 +294,7 @@ Dès la phase 1, l'app sert au quotidien et remplace les statistiques de Trainin
 | --- | --- |
 | 1 · Données et statistiques | Import .FIT et Excel, synchro Garmin, seuils et zones, heures / km / D+ / temps en zones, export CSV |
 | 2 · Planification | Calendrier glisser-déposer, séances types et structurées, courses A/B/C, prévu vs réalisé, journal, PWA |
-| 3 · Analyse de charge | TSS / hrTSS / sRPE, forme-fatigue-fraîcheur, ACWR et monotonie, distribution 80/20, découplage, blocs |
+| 3 · Analyse de charge | TSS / hrTSS / sRPE, forme-fatigue-fraîcheur, ACWR et monotonie, distribution 80/20, découplage, blocs, vue des semaines à venir |
 | 4 · Récupération | Score de préparation quotidien, signaux d'alerte factuels, suivi des douleurs et blessures |
 | 5 · Analyses avancées | Courbes de records, prédicteur de temps, export .FIT / .ZWO, bilan hebdomadaire par Claude |
 
@@ -291,7 +302,7 @@ Dès la phase 1, l'app sert au quotidien et remplace les statistiques de Trainin
 
 - **Phase 1** : la dernière activité Garmin apparaît seule le lendemain matin; un .FIT importé donne la même durée, la même distance et le même D+ que Garmin Connect (à 1 % près); le temps en zones total égale la durée avec signal FC; toutes les semaines déjà remplies du carnet Excel sont importées sans doublon.
 - **Phase 2** : planifier une semaine complète prend moins de 5 minutes; une activité se lie seule à la séance planifiée du même jour et du même sport; le RPE se saisit depuis le téléphone en moins de 15 secondes.
-- **Phase 3** : 1 h à FC stable de 180 bpm donne une hrTSS de 100 ± 2 (test unitaire); la CTL recalculée sur l'historique reste cohérente avec les valeurs de TrainingPeaks ou d'intervals.icu (écart de moins de 10 %); l'alerte ACWR se déclenche sur un jeu de test.
+- **Phase 3** : 1 h à FC stable de 180 bpm donne une hrTSS de 100 ± 2 (test unitaire); la CTL recalculée sur l'historique reste cohérente avec les valeurs de TrainingPeaks ou d'intervals.icu (écart de moins de 10 %); l'alerte ACWR se déclenche sur un jeu de test; une séance planifiée « 2 h en Z2 » reçoit la même charge qu'une activité de 2 h à FC constante au milieu de Z2 (test unitaire).
 - **Phase 4** : le score est prêt chaque matin avant 7 h; chaque score montre ses composantes; une donnée manquante ne bloque pas le calcul.
 - **Phase 5** : un .ZWO exporté s'ouvre dans l'app du home-trainer; le bilan du dimanche cite les chiffres réels de la semaine, sans en inventer.
 
