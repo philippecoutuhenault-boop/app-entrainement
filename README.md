@@ -61,7 +61,7 @@ Le test crée une base jetable, imite le minimum de Supabase (`tests/db/supabase
 
 Appliquer sur Supabase : `npm run db:bundle`, puis coller `supabase/supabase-complet.sql` dans l'éditeur SQL de Supabase (une seule transaction).
 
-Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`).
+Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`), puis `supabase/migrations/20261202000100_synchro_garmin.sql` (1e : fonctions d'import avec utilisateur explicite pour la synchro sans session).
 
 ## Paramètres : seuils et zones
 
@@ -96,10 +96,23 @@ Réglages Supabase (Authentication) :
 
 ## Garmin : connexion et diagnostic (1e-1)
 
-- Client côté serveur (`lib/garmin/`) pour l'API personnelle Garmin (`https://personal.connectapi.garmin.com`), en lecture seule. Pas encore de synchro.
+- Client côté serveur (`lib/garmin/`) pour l'API personnelle Garmin (`https://personal.connectapi.garmin.com`), en lecture seule.
 - Jeton : `POST /personalapitoken-service/personal-api/personal-api-key/token` avec `Authorization: ApiKey <GARMIN_API_KEY>`; réponse = JWT en texte brut, valide 24 h, sans jeton de rafraîchissement. Gardé en mémoire du serveur seulement (jamais en base, en cookie ni dans le navigateur), redemandé quand il reste moins d'une heure. Les appels de données envoient `Authorization: Bearer <jeton>`.
 - 401 : le client redemande un jeton et réessaie une fois; s'il est encore refusé, le message est « Clé Garmin expirée ou invalide ».
 - Page `/parametres/garmin` (« Diagnostic Garmin », connexion obligatoire) : un bouton par type de données (activités des 3 derniers jours, fichier .FIT d'une activité, résumé quotidien, sommeil, VFC, Body Battery, FC au repos) et une adresse à saisie libre, limitée à l'hôte Garmin. Chaque appel montre le point d'accès, le code HTTP et la réponse brute, avec un bouton « Télécharger » (.json, ou .zip pour le .FIT). Rien n'est enregistré.
 - Points d'accès (`lib/garmin/points-acces.ts`) : il n'y a pas encore de `docs/garmin-api/openapi.json`; les chemins viennent du client Python officiel de Garmin (`garmin/connect-personal-api-python`). À confirmer avec la page de diagnostic, puis copier des réponses anonymisées dans `tests/fixtures/garmin/`.
 - Date d'expiration de la clé : champ dans Paramètres, enregistré dans les métadonnées du compte Supabase Auth (`garmin_cle_expiration`), donc **aucune migration SQL**. Un avertissement apparaît sur l'accueil, dans Paramètres et dans le diagnostic 7 jours avant, puis après l'expiration.
 - Tests : `tests/garmin/` avec un `fetch` simulé (aucun appel réseau).
+
+## Garmin : synchro automatique (1e-2)
+
+- Route `/api/cron/garmin` appelée par Vercel Cron (`vercel.json`) chaque jour à 11 h UTC (6 h à Montréal l'hiver, 7 h l'été; sur le plan gratuit, Vercel peut la lancer n'importe quand dans l'heure). Exige `Authorization: Bearer <CRON_SECRET>` : sans `CRON_SECRET`, la route refuse tout.
+- Bouton « Synchroniser maintenant » sur l'accueil (même synchro, connexion obligatoire).
+- Activités des 3 derniers jours (`activitylist-service`) : une activité déjà synchronisée (même identifiant Garmin) n'est pas retéléchargée; sinon le .FIT est téléchargé (`download-service`, un zip qui contient le .FIT), puis importé avec le même code que l'import manuel (`lib/activites/import-commun.ts`) : même règle de doublon (début à 60 s près, même famille de sport), donc une activité déjà importée par .FIT n'est pas dupliquée. Source `garmin`, identifiant externe = identifiant d'activité Garmin.
+- Santé (`wellness_daily`), une ligne par jour, mise à jour si elle existe déjà (seuls les champs reçus sont écrits) :
+  - résumé quotidien (`usersummary-service`) : FC au repos, stress moyen, Body Battery max et min;
+  - sommeil (`sleep-service`) : durée et score global;
+  - VFC (`hrv-service`) : rMSSD moyen de la nuit (`lastNightAvg`).
+- Erreur 401 : la synchro s'arrête et la page affiche « Clé Garmin expirée ou invalide ». Les autres erreurs (une activité illisible, un point d'accès en panne) sont notées sans arrêter le reste.
+- La route tourne sans session : elle utilise la clé secrète Supabase (`SUPABASE_SECRET_KEY`) et le compte de `ALLOWED_EMAIL`.
+- Page `/synchro` (« État de la synchro ») : dernière synchro (automatique ou manuelle), activités et journées ajoutées, erreurs, date d'expiration de la clé. Le résultat est gardé dans `app_metadata` du compte (`garmin_synchro`), modifiable seulement par le serveur : aucune nouvelle table.
