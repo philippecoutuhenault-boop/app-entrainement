@@ -42,3 +42,21 @@ export function joursEntre(debut: string, fin: string): number {
   };
   return Math.round((ms(fin) - ms(debut)) / 86_400_000);
 }
+
+/** Lundi de la semaine d'une date AAAA-MM-JJ (semaines du lundi au dimanche). */
+export function debutSemaine(date: string): string {
+  const [a, m, j] = date.split("-").map(Number) as [number, number, number];
+  const jourSemaine = new Date(Date.UTC(a, m - 1, j)).getUTCDay(); // 0 = dimanche
+  return ajouterJours(date, -((jourSemaine + 6) % 7));
+}
+
+/** Premier jour du mois d'une date AAAA-MM-JJ. */
+export function debutMois(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+/** Premier jour du mois suivant (ou précédent si n < 0), n mois plus loin. */
+export function ajouterMois(date: string, n: number): string {
+  const [a, m] = date.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
+}
