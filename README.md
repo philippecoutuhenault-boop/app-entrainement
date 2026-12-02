@@ -61,7 +61,7 @@ Le test crée une base jetable, imite le minimum de Supabase (`tests/db/supabase
 
 Appliquer sur Supabase : `npm run db:bundle`, puis coller `supabase/supabase-complet.sql` dans l'éditeur SQL de Supabase (une seule transaction).
 
-Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`), puis `supabase/migrations/20261202000100_synchro_garmin.sql` (1e : fonctions d'import avec utilisateur explicite pour la synchro sans session).
+Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`), puis `supabase/migrations/20261202000100_synchro_garmin.sql` (1e : fonctions d'import avec utilisateur explicite pour la synchro sans session), puis `supabase/migrations/20261203000100_sports_garmin.sql` (sous-sports tapis et virtuel, nom d'origine du sport Garmin ; à coller **avant** de déployer le code correspondant).
 
 ## Paramètres : seuils et zones
 
