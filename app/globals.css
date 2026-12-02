@@ -49,6 +49,12 @@
 }
 
 :root {
+  /* Zones FC : rampe ordinale d'une seule teinte (validée : clair sur blanc, sombre sur #191919 et #262626). */
+  --zone-1: #84b9f3;
+  --zone-2: #519ced;
+  --zone-3: #257de0;
+  --zone-4: #1b64be;
+  --zone-5: #0e3d7e;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -85,6 +91,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --zone-1: #1757ac;
+    --zone-2: #257de0;
+    --zone-3: #519ced;
+    --zone-4: #84b9f3;
+    --zone-5: #b6d5f8;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
