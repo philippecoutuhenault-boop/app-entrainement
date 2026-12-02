@@ -15,6 +15,8 @@ export interface ActiviteMemoire {
   id_externe: string;
   debut: Date;
   sport: string;
+  sous_sport?: string | null;
+  sport_origine?: string | null;
 }
 
 export function depotMemoire(existantes: Omit<ActiviteMemoire, "id">[] = []) {
@@ -45,7 +47,8 @@ export function depotMemoire(existantes: Omit<ActiviteMemoire, "id">[] = []) {
         doublon(new Date(a.debut), a.sport);
       if (id) return { statut: "doublon", id };
       n += 1;
-      const nouvelle = { id: `nouvelle-${n}`, source: a.source, id_externe: a.id_externe, debut: new Date(a.debut), sport: a.sport };
+      const nouvelle = { id: `nouvelle-${n}`, source: a.source, id_externe: a.id_externe, debut: new Date(a.debut), sport: a.sport,
+        sous_sport: a.sous_sport, sport_origine: a.sport_origine };
       activites.push(nouvelle);
       return { statut: "importe", id: nouvelle.id };
     },

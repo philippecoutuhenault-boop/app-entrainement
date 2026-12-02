@@ -174,7 +174,11 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
         noterErreur(`${libelleActivite(a)} : ${e instanceof ErreurZip ? e.message : "fichier illisible."}`);
         continue;
       }
-      const imp = await importerOctetsFit(fit, depot, { source: "garmin", idExterne: a.idGarmin });
+      const imp = await importerOctetsFit(fit, depot, {
+        source: "garmin",
+        idExterne: a.idGarmin,
+        typeGarmin: a.type === "inconnu" ? undefined : a.type,
+      });
       if (imp.statut === "erreur") noterErreur(`${libelleActivite(a)} : ${imp.message}`);
       else if (imp.statut === "importe") compteurs.activites.ajoutees += 1;
       else compteurs.activites.doublons += 1;

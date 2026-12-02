@@ -45,6 +45,8 @@ export interface ActiviteAImporter {
   debut: string;
   sport: ResumeActivite["sport"];
   sous_sport: ResumeActivite["sousSport"];
+  /** Nom d'origine du sport (Garmin ou .FIT), gardé tel quel. */
+  sport_origine: string | null;
   duree_s: number;
   duree_ecoulee_s: number;
   distance_m: number | null;
@@ -76,6 +78,7 @@ export function construireImport(
       debut: r.debut.toISOString(),
       sport: r.sport,
       sous_sport: r.sousSport,
+      sport_origine: r.sportOrigine,
       duree_s: Math.round(r.dureeS),
       duree_ecoulee_s: Math.round(r.dureeEcouleeS),
       distance_m: r.distanceM,

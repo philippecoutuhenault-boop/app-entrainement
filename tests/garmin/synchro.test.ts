@@ -98,6 +98,19 @@ describe("synchro Garmin (fixtures réels)", () => {
     });
   });
 
+  it.each([
+    ["virtual_run", "course", "virtuel"],
+    ["virtual_ride", "home_trainer", "virtuel"],
+    ["sport_garmin_inconnu", "course", null],
+  ])("type Garmin %s : enregistré (%s / %s), nom d'origine gardé", async (typeKey, sport, sousSport) => {
+    const liste = listeCourse().map((a) => ({ ...a, activityType: { typeKey } }));
+    const d = depotSynchro();
+    const r = await lancer(garmin({ "/activitylist-service/": () => json(liste) }).client, d.depot);
+    expect(r.erreurs).toEqual([]);
+    expect(r.activites.ajoutees).toBe(1);
+    expect(d.activites[0]).toMatchObject({ sport, sous_sport: sousSport, sport_origine: typeKey });
+  });
+
   it("une activité déjà importée par .FIT n'est pas dupliquée", async () => {
     // Le même .FIT importé à la main en 1d : source « fit », début identique.
     const d = depotSynchro([

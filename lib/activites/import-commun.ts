@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { analyserFit, construireImport, type ActiviteAImporter, type AnalyseFit } from "@/lib/activites/preparation";
 import { ErreurFit } from "@/lib/fit/decodage";
 import type { FluxEncode } from "@/lib/fit/flux";
-import { sportDesSeuils } from "@/lib/fit/sport";
+import { sportDepuisGarmin, sportDesSeuils } from "@/lib/fit/sport";
 import type { Sport, Zone } from "@/lib/metrics/zones";
 
 /** Accès à la base et à Storage pour un utilisateur. */
@@ -29,6 +29,22 @@ export interface OptionsImport {
   source: ActiviteAImporter["source"];
   /** Identifiant externe (ex. id d'activité Garmin). Par défaut : sha-256 du fichier. */
   idExterne?: string;
+  /**
+   * Type d'activité Garmin (ex. « virtual_ride »). S'il est reconnu, il a
+   * priorité sur le sport du .FIT (il reflète une correction faite dans
+   * Garmin Connect); il est gardé comme nom d'origine dans tous les cas.
+   */
+  typeGarmin?: string;
+}
+
+/** Applique le type d'activité Garmin au résumé du .FIT. */
+export function appliquerTypeGarmin(analyse: AnalyseFit, typeGarmin?: string): AnalyseFit {
+  if (!typeGarmin) return analyse;
+  const garmin = sportDepuisGarmin(typeGarmin);
+  return {
+    ...analyse,
+    resume: { ...analyse.resume, ...(garmin ?? {}), sportOrigine: typeGarmin },
+  };
 }
 
 export type ResultatImportFit =
@@ -44,7 +60,7 @@ export async function importerOctetsFit(
 ): Promise<ResultatImportFit> {
   let analyse: AnalyseFit;
   try {
-    analyse = analyserFit(octets);
+    analyse = appliquerTypeGarmin(analyserFit(octets), options.typeGarmin);
   } catch (e) {
     if (e instanceof ErreurFit) return erreur(e.message);
     console.error("Import .FIT : lecture impossible", e);

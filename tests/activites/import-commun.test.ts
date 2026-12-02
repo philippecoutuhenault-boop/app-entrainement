@@ -25,6 +25,32 @@ describe("importerOctetsFit", () => {
     expect(m.activites[0]).toMatchObject({ source: "garmin", id_externe: "25239421358", sport: "course" });
   });
 
+  it("type Garmin reconnu (virtual_run) : prioritaire sur le .FIT, nom d'origine gardé", async () => {
+    const m = depotMemoire();
+    const r = await importerOctetsFit(fit, m.depot, { source: "garmin", idExterne: "1", typeGarmin: "virtual_run" });
+    expect(r.statut).toBe("importe");
+    expect(m.activites[0]).toMatchObject({ sport: "course", sous_sport: "virtuel", sport_origine: "virtual_run" });
+  });
+
+  it("type Garmin virtual_ride : home-trainer, virtuel", async () => {
+    const m = depotMemoire();
+    await importerOctetsFit(fit, m.depot, { source: "garmin", idExterne: "1", typeGarmin: "virtual_ride" });
+    expect(m.activites[0]).toMatchObject({ sport: "home_trainer", sous_sport: "virtuel", sport_origine: "virtual_ride" });
+  });
+
+  it("type Garmin inconnu : le sport du .FIT est gardé, le nom Garmin conservé", async () => {
+    const m = depotMemoire();
+    const r = await importerOctetsFit(fit, m.depot, { source: "garmin", idExterne: "1", typeGarmin: "pickleball" });
+    expect(r.statut).toBe("importe");
+    expect(m.activites[0]).toMatchObject({ sport: "course", sport_origine: "pickleball" });
+  });
+
+  it("import manuel : nom d'origine lu dans le .FIT", async () => {
+    const m = depotMemoire();
+    await importerOctetsFit(fit, m.depot, { source: "fit" });
+    expect(m.activites[0]?.sport_origine).toMatch(/^running/);
+  });
+
   it("doublon à 60 s près : rien n'est téléversé ni ajouté", async () => {
     const m = depotMemoire([
       { source: "fit", id_externe: "sha", debut: new Date(DEBUT.getTime() + 45_000), sport: "trail" },
