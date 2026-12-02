@@ -11,7 +11,7 @@ import { creerClientAdmin } from "@/lib/supabase/admin";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /** Le compte du seul utilisateur (ALLOWED_EMAIL), lu avec la clé secrète. */
-async function trouverUtilisateur(admin: SupabaseClient) {
+export async function trouverUtilisateur(admin: SupabaseClient) {
   const courriel = lireCourrielAutorise();
   if (!courriel) throw new Error("Variable manquante : ALLOWED_EMAIL (voir .env.example).");
   const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
@@ -22,7 +22,7 @@ async function trouverUtilisateur(admin: SupabaseClient) {
 }
 
 /** Dépôt de synchro sur Supabase (client admin : la RLS ne s'applique pas, on filtre par utilisateur). */
-function creerDepotSynchro(admin: SupabaseClient, userId: string): DepotSynchro {
+export function creerDepotSynchro(admin: SupabaseClient, userId: string): DepotSynchro {
   return {
     ...creerDepotSupabase(admin, userId),
     async idsGarminConnus(ids) {
@@ -56,6 +56,22 @@ function creerDepotSynchro(admin: SupabaseClient, userId: string): DepotSynchro 
 }
 
 /**
+ * Écrit un champ de app_metadata en relisant le compte juste avant, pour ne pas
+ * effacer un champ écrit entre-temps (synchro et import de l'historique).
+ */
+export async function enregistrerMetadonnee(admin: SupabaseClient, userId: string, champ: string, valeur: unknown) {
+  const { data, error: lecture } = await admin.auth.admin.getUserById(userId);
+  if (lecture) {
+    console.error("Garmin : compte illisible, état non enregistré", lecture.message);
+    return;
+  }
+  const { error } = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: { ...data.user.app_metadata, [champ]: valeur },
+  });
+  if (error) console.error(`Garmin : ${champ} non enregistré`, error.message);
+}
+
+/**
  * Lance la synchro Garmin pour le seul utilisateur et garde le résultat dans
  * app_metadata (page « État de la synchro »). Utilisé par Vercel Cron et par
  * le bouton « Synchroniser maintenant ».
@@ -69,10 +85,7 @@ export async function lancerSynchroGarmin(declencheur: Declencheur): Promise<Res
     declencheur,
   });
 
-  const { error } = await admin.auth.admin.updateUserById(utilisateur.id, {
-    app_metadata: { ...utilisateur.app_metadata, [CHAMP_SYNCHRO]: resultat },
-  });
-  if (error) console.error("Synchro Garmin : état non enregistré", error.message);
+  await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_SYNCHRO, resultat);
   return resultat;
 }
 

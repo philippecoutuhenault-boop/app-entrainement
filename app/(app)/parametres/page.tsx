@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvertissementCle } from "@/components/garmin/avertissement-cle";
+import { ImportHistorique } from "@/components/garmin/import-historique";
 import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
 import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
 import { SectionSport } from "@/components/parametres/section-sport";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { lireExpirationCle } from "@/lib/garmin/cle";
+import { dateMinimum, ilYaDouzeMois } from "@/lib/garmin/import-historique";
+import { lireImportHistorique } from "@/lib/garmin/import-historique.server";
 import { lireSeuilsParametres } from "@/lib/seuils/lecture";
 import { SPORTS_PARAMETRES } from "@/lib/seuils/validation";
 
 export const metadata: Metadata = { title: "Paramètres · App d'entraînement" };
 
+/** L'import de l'historique travaille jusqu'à 40 s par appel (action serveur de cette page). */
+export const maxDuration = 60;
+
 export default async function Parametres() {
-  const [{ date, parSport }, cleGarmin] = await Promise.all([
+  const [{ date, parSport }, cleGarmin, importHistorique] = await Promise.all([
     lireSeuilsParametres(),
     lireExpirationCle(),
+    lireImportHistorique(),
   ]);
 
   return (
@@ -70,6 +77,12 @@ export default async function Parametres() {
           <Link href="/parametres/garmin" className={buttonVariants({ variant: "outline", size: "lg", className: "w-fit" })}>
             Diagnostic Garmin
           </Link>
+          <ImportHistorique
+            etatInitial={importHistorique}
+            dateParDefaut={ilYaDouzeMois(date)}
+            dateMin={dateMinimum(date)}
+            aujourdhui={date}
+          />
         </CardContent>
       </Card>
     </main>
