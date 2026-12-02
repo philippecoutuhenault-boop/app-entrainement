@@ -223,6 +223,26 @@ begin
     raise exception 'synchro : activité ou flux sans le bon propriétaire';
   end if;
 
+  -- Activités virtuelles et sport inconnu : enregistrés, nom d'origine gardé.
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "333", "debut": "2026-11-20T10:00:00Z", "sport": "home_trainer", "sous_sport": "virtuel", "sport_origine": "virtual_ride", "duree_s": 3600}',
+    null);
+  if r ->> 'statut' <> 'importe' then raise exception 'virtual_ride : import attendu, reçu %', r; end if;
+  if (select sport_origine from public.activities where id = (r ->> 'id')::uuid) <> 'virtual_ride' then
+    raise exception 'virtual_ride : nom d''origine non gardé';
+  end if;
+  delete from public.activities where id = (r ->> 'id')::uuid;
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "444", "debut": "2026-11-21T10:00:00Z", "sport": "course", "sous_sport": "tapis", "sport_origine": "treadmill_running", "duree_s": 1800}',
+    null);
+  if r ->> 'statut' <> 'importe' then raise exception 'tapis : import attendu, reçu %', r; end if;
+  delete from public.activities where id = (r ->> 'id')::uuid;
+  r := public.importer_activite_pour(v_proprio,
+    '{"source": "garmin", "id_externe": "555", "debut": "2026-11-22T10:00:00Z", "sport": "autre", "sport_origine": "pickleball", "duree_s": 1800}',
+    null);
+  if r ->> 'statut' <> 'importe' then raise exception 'sport inconnu : import attendu, reçu %', r; end if;
+  delete from public.activities where id = (r ->> 'id')::uuid;
+
   -- Même identifiant Garmin, début différent : doublon par identifiant externe.
   r := public.importer_activite_pour(v_proprio,
     '{"source": "garmin", "id_externe": "222", "debut": "2026-11-29T20:00:00Z", "sport": "course", "duree_s": 1}',
