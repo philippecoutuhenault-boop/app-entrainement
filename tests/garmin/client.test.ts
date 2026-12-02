@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creerClientGarmin, urlGarmin } from "@/lib/garmin/client";
+import { creerClientGarmin, lireRetryAfter, urlGarmin } from "@/lib/garmin/client";
 import type { GestionnaireJeton } from "@/lib/garmin/jeton";
 import { fetchSimule } from "./simule";
 
@@ -77,6 +77,24 @@ describe("client Garmin", () => {
     expect(r.corps).toEqual({ type: "texte", valeur: "Not found" });
   });
 
+  it("429 : renvoie le délai demandé par Garmin (Retry-After en secondes)", async () => {
+    const { g, oublis } = jetonSimule();
+    const simule = fetchSimule([new Response("", { status: 429, headers: { "retry-after": "120" } })]);
+    const r = await creerClientGarmin({ jeton: g, fetch: simule.fetch }).appeler("/a");
+    expect(r.statut).toBe(429);
+    expect(r.reessayerApresS).toBe(120);
+    expect(oublis()).toBe(0);
+    expect(simule.appels).toHaveLength(1);
+  });
+
+  it("429 sans Retry-After : pas de délai", async () => {
+    const { g } = jetonSimule();
+    const simule = fetchSimule([new Response("", { status: 429 })]);
+    const r = await creerClientGarmin({ jeton: g, fetch: simule.fetch }).appeler("/a");
+    expect(r.statut).toBe(429);
+    expect(r.reessayerApresS).toBeUndefined();
+  });
+
   it("corps vide", async () => {
     const { g } = jetonSimule();
     const simule = fetchSimule([new Response(null, { status: 204 })]);
@@ -102,5 +120,16 @@ describe("client Garmin", () => {
     await expect(creerClientGarmin({ jeton: g, fetch: simule.fetch }).appeler("/a")).rejects.toThrow(
       "Garmin injoignable",
     );
+  });
+});
+
+describe("lireRetryAfter", () => {
+  const maintenant = new Date("2026-12-02T15:00:00Z");
+  it("secondes", () => expect(lireRetryAfter(" 30 ", maintenant)).toBe(30));
+  it("date HTTP", () => expect(lireRetryAfter("Wed, 02 Dec 2026 15:05:00 GMT", maintenant)).toBe(300));
+  it("date passée : 0", () => expect(lireRetryAfter("Wed, 02 Dec 2026 14:00:00 GMT", maintenant)).toBe(0));
+  it("absent ou illisible", () => {
+    expect(lireRetryAfter(null, maintenant)).toBeUndefined();
+    expect(lireRetryAfter("bientôt", maintenant)).toBeUndefined();
   });
 });
