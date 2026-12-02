@@ -171,6 +171,20 @@ describe("synchro Garmin (fixtures réels)", () => {
     expect(r.journees.ajoutees).toBe(3);
   });
 
+  it("VFC en HTTP 204 (pas de données) : aucune erreur, le reste est enregistré", async () => {
+    const r = await lancer(garmin({ "/hrv-service/": () => vide(204) }).client, depotSynchro().depot);
+    expect(r.erreurs).toEqual([]);
+    expect(r.journees.ajoutees).toBe(3);
+  });
+
+  it("liste d'activités en HTTP 204 ou corps vide : aucune activité, aucune erreur", async () => {
+    for (const reponse of [() => vide(204), () => new Response("", { status: 200 })]) {
+      const r = await lancer(garmin({ "/activitylist-service/": reponse }).client, depotSynchro().depot);
+      expect(r.erreurs).toEqual([]);
+      expect(r.activites).toEqual({ ajoutees: 0, doublons: 0, dejaSynchronisees: 0 });
+    }
+  });
+
   it("Garmin injoignable : message lisible", async () => {
     const g = garmin({
       "/activitylist-service/": () => {

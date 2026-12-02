@@ -79,6 +79,10 @@ function verifierRefus(r: ResultatAppel) {
   if (r.statut === 429) throw new TropDAppels(r.reessayerApresS);
 }
 
+/** « Pas de données » : HTTP 204, ou 200 sans corps. */
+export const estReponseVide = (r: ResultatAppel): boolean =>
+  r.statut === 204 || (r.statut === 200 && r.corps.type === "vide");
+
 const libelleActivite = (a: ActiviteListe) =>
   `Activité ${dateLocale(a.debut)} ${a.type} (${a.idGarmin})`;
 
@@ -115,10 +119,14 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
   const { client, depot, compteurs, noterErreur } = options;
   const bilan: BilanPeriode = { activitesRefusees: false, santeRefusee: false };
 
-  /** JSON d'un chemin, ou null (erreur notée) si Garmin ne répond pas 200 avec du JSON. */
+  /**
+   * JSON d'un chemin, ou null si Garmin n'a pas de données (HTTP 204 ou corps
+   * vide, sans erreur) ou ne répond pas 200 avec du JSON (erreur notée).
+   */
   async function lireJson(chemin: string, libelle: string, siRefus: () => void): Promise<unknown> {
     const r = await client.appeler(chemin);
     verifierRefus(r);
+    if (estReponseVide(r)) return null;
     if (r.statut !== 200 || r.corps.type !== "json") {
       if (CODES_PERIODE_REFUSEE.has(r.statut)) siRefus();
       noterErreur(`${libelle} : réponse inattendue de Garmin (HTTP ${r.statut}).`);
