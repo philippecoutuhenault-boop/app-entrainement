@@ -95,7 +95,7 @@ La source principale est la clé API personnelle Garmin (gratuite depuis le 21 o
 | Fichiers .FIT (import manuel) | Activité complète seconde par seconde | Glisser-déposer, et plan B si l'API change | Manuel |
 | Strava API | Activités (résumés et flux) | Optionnel : historique ou activités hors Garmin | Pas de VFC, sommeil ni Body Battery; conditions d'utilisation strictes depuis juin 2026 |
 | intervals.icu API | Activités et bien-être déjà calculés | Optionnel : plan B ou validation croisée des calculs | Accès aux activités Garmin par des tiers modifié en oct. 2026 |
-| Carnet Excel 52 semaines | Séances planifiées et réalisées depuis le 28 sept. 2026 | Import unique (.xlsx ou CSV) au démarrage | Format à mapper colonne par colonne |
+| Historique Garmin (Personal API) | Activités (.FIT) et santé passées | Import unique depuis une date choisie (par défaut : 12 mois), bouton dans Paramètres | Limites d'appels (429) et période maximale non documentées : l'import se met en pause, reprend, et signale la date la plus ancienne acceptée |
 | Saisie manuelle | RPE, humeur, courbatures, stress, douleurs, musculation | Formulaire mobile après chaque séance et le matin | — |
 
 **Règles d'intégration**
@@ -105,7 +105,7 @@ La source principale est la clé API personnelle Garmin (gratuite depuis le 21 o
 - La documentation Swagger de Garmin exige une connexion. Pour obtenir de vraies réponses, une page « Diagnostic Garmin » (sous-étape 1e), protégée par la connexion, appelle les points d'accès d'activités et de santé des 3 derniers jours et affiche le JSON brut. Des exemples anonymisés sont ensuite copiés dans `tests/fixtures/garmin/` pour les tests.
 - La date d'expiration de la clé est saisie manuellement dans la page Paramètres. L'app affiche un avertissement 7 jours avant cette date. Si Garmin refuse la clé (erreur 401), la page d'état de la synchro affiche « Clé Garmin expirée ou invalide ».
 - Chaque activité importée garde sa source et son identifiant externe, pour éviter les doublons (Garmin + Strava + .FIT).
-- Import du carnet Excel : une séance est considérée comme déjà importée si une activité du même sport existe à la même date, avec une durée à ±10 % près. Dans ce cas, aucun doublon n'est créé et l'aperçu le signale.
+- Import de l'historique Garmin : mêmes points d'accès et même règle anti-doublon que la synchro quotidienne (même identifiant Garmin, ou même famille de sport à 60 s près). La période est découpée en tranches de 7 jours, de la plus récente à la plus ancienne. La progression est enregistrée après chaque tranche : un import interrompu reprend à la tranche suivante, sans recommencer. Une erreur 429 (trop d'appels) met l'import en pause puis le reprend plus tard, sans le faire échouer. Si Garmin refuse une période trop ancienne, l'import s'arrête et affiche la date limite.
 - Le fichier .FIT brut est conservé : tous les calculs (zones, charge, découplage) peuvent être refaits quand un seuil change.
 - Les séances structurées sont exportées en .FIT (montre, transfert manuel) et en .ZWO (home-trainer), puisque l'API ne permet pas l'envoi automatique.
 
@@ -113,7 +113,7 @@ La source principale est la clé API personnelle Garmin (gratuite depuis le 21 o
 
 Une app web Next.js hébergée sur Vercel, avec une base Supabase (Postgres), couvre tous les besoins sans frais pour un seul utilisateur. Chaque push sur GitHub déploie automatiquement une version de test sur Vercel.
 
-Flux : les sources (Garmin Personal API, fichiers .FIT, carnet Excel, Strava optionnel) entrent toutes par l'app Next.js (synchro Garmin par Cron, calculs dans lib/metrics, pages et routes API). L'app lit et écrit dans Supabase Postgres et Supabase Storage, appelle l'API Claude pour le bilan, et sert le navigateur et la PWA mobile. Les sources n'écrivent jamais directement dans la base : tout passe par l'app, qui dédoublonne, calcule et enregistre.
+Flux : les sources (Garmin Personal API, fichiers .FIT, Strava optionnel) entrent toutes par l'app Next.js (synchro Garmin par Cron, calculs dans lib/metrics, pages et routes API). L'app lit et écrit dans Supabase Postgres et Supabase Storage, appelle l'API Claude pour le bilan, et sert le navigateur et la PWA mobile. Les sources n'écrivent jamais directement dans la base : tout passe par l'app, qui dédoublonne, calcule et enregistre.
 
 | Couche | Choix | Pourquoi |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ Cinq modules. Chaque fonction est marquée de la phase où elle sera construite 
 - **Courses et priorités A/B/C** (P2) : compte à rebours en semaines vers chaque course, affiché sur le tableau de bord.
 - **Blocs d'entraînement** (P3) : Philippe trace lui-même ses blocs (charge, décharge, affûtage) sur le calendrier et peut y inscrire une charge cible par semaine. L'app affiche l'écart entre cette cible et la charge planifiée ou réalisée, sans rien générer.
 - **Vue des semaines à venir** (P3) : tableau et graphique des 4 à 26 prochaines semaines (période réglable). Pour chaque semaine : heures, km, D+ et charge prévus, par sport et au total; charge cible du bloc en regard, avec l'écart; CTL, ATL et TSB projetées en fin de semaine; courses A/B/C en repère. Rien n'est généré automatiquement : la vue se calcule seulement à partir des séances que Philippe planifie et des cibles qu'il inscrit. Une semaine sans séance planifiée compte une charge de 0; sans cible inscrite, aucun écart n'est affiché. La charge des séances planifiées suit la règle « Charge estimée d'une séance planifiée » (voir Formules).
-- **Import du carnet Excel** (P1) : assistant qui associe les colonnes du fichier aux champs de l'app, avec un aperçu avant import.
+- **Import de l'historique Garmin** (P1) : bouton dans Paramètres, date de début au choix (par défaut : il y a 12 mois), progression visible, reprise possible.
 
 ### 2. Analyse de charge
 
@@ -292,7 +292,7 @@ Dès la phase 1, l'app sert au quotidien et remplace les statistiques de Trainin
 
 | Phase | Contenu |
 | --- | --- |
-| 1 · Données et statistiques | Import .FIT et Excel, synchro Garmin, seuils et zones, heures / km / D+ / temps en zones, export CSV |
+| 1 · Données et statistiques | Import .FIT, synchro Garmin et import de l'historique Garmin, seuils et zones, heures / km / D+ / temps en zones, export CSV |
 | 2 · Planification | Calendrier glisser-déposer, séances types et structurées, courses A/B/C, prévu vs réalisé, journal, PWA |
 | 3 · Analyse de charge | TSS / hrTSS / sRPE, forme-fatigue-fraîcheur, ACWR et monotonie, distribution 80/20, découplage, blocs, vue des semaines à venir |
 | 4 · Récupération | Score de préparation quotidien, signaux d'alerte factuels, suivi des douleurs et blessures |
@@ -300,7 +300,7 @@ Dès la phase 1, l'app sert au quotidien et remplace les statistiques de Trainin
 
 **Critères d'acceptation**
 
-- **Phase 1** : la dernière activité Garmin apparaît seule le lendemain matin; un .FIT importé donne la même durée, la même distance et le même D+ que Garmin Connect (à 1 % près); le temps en zones total égale la durée avec signal FC; toutes les semaines déjà remplies du carnet Excel sont importées sans doublon.
+- **Phase 1** : la dernière activité Garmin apparaît seule le lendemain matin; un .FIT importé donne la même durée, la même distance et le même D+ que Garmin Connect (à 1 % près); le temps en zones total égale la durée avec signal FC; l'historique Garmin depuis la date choisie est importé sans doublon, et un import interrompu reprend où il s'était arrêté.
 - **Phase 2** : planifier une semaine complète prend moins de 5 minutes; une activité se lie seule à la séance planifiée du même jour et du même sport; le RPE se saisit depuis le téléphone en moins de 15 secondes.
 - **Phase 3** : 1 h à FC stable de 180 bpm donne une hrTSS de 100 ± 2 (test unitaire); la CTL recalculée sur l'historique reste cohérente avec les valeurs de TrainingPeaks ou d'intervals.icu (écart de moins de 10 %); l'alerte ACWR se déclenche sur un jeu de test; une séance planifiée « 2 h en Z2 » reçoit la même charge qu'une activité de 2 h à FC constante au milieu de Z2 (test unitaire).
 - **Phase 4** : le score est prêt chaque matin avant 7 h; chaque score montre ses composantes; une donnée manquante ne bloque pas le calcul.
