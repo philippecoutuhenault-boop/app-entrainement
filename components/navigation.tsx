@@ -7,6 +7,7 @@ import { cn } from "cn";
 const LIENS = [
   { href: "/", libelle: "Accueil" },
   { href: "/activites", libelle: "Activités" },
+  { href: "/statistiques", libelle: "Stats" },
   { href: "/import", libelle: "Import" },
   { href: "/synchro", libelle: "Synchro" },
   { href: "/parametres", libelle: "Paramètres" },

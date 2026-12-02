@@ -181,4 +181,33 @@ describe("synchro Garmin (fixtures réels)", () => {
     expect(r.cleRefusee).toBe(false);
     expect(r.erreurs).toEqual(["Garmin injoignable. Réessaie plus tard."]);
   });
+
+  it("liste d'activités de plus de 20 : lit les pages suivantes", async () => {
+    const page = (n: number, depart: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        activityId: 9_000_000 + depart + i,
+        startTimeGMT: "2026-11-30 12:00:00",
+        activityType: { typeKey: "running" },
+      }));
+    const appelsListe: string[] = [];
+    const g = garmin({
+      "/activitylist-service/": () => {
+        appelsListe.push("x");
+        return json(appelsListe.length === 1 ? page(20, 0) : page(3, 20));
+      },
+    });
+    const d = depotSynchro([]);
+    // Toutes déjà synchronisées : on vérifie seulement la lecture des pages.
+    d.depot.idsGarminConnus = async (ids) => new Set(ids);
+    const r = await lancer(g.client, d.depot);
+    expect(appelsListe).toHaveLength(2);
+    expect(r.activites.dejaSynchronisees).toBe(23);
+  });
+
+  it("erreur 429 : notée, la synchro quotidienne ne plante pas", async () => {
+    const g = garmin({ "/activitylist-service/": () => new Response("", { status: 429, headers: { "retry-after": "60" } }) });
+    const r = await lancer(g.client, depotSynchro().depot);
+    expect(r.cleRefusee).toBe(false);
+    expect(r.erreurs).toEqual(["Garmin limite les appels (erreur 429). Réessaie plus tard."]);
+  });
 });

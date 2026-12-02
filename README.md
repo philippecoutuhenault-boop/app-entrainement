@@ -2,7 +2,7 @@
 
 App web personnelle pour planifier les séances, mesurer la charge réelle et suivre la récupération (remplaçant de TrainingPeaks). Spécification complète : [docs/SPEC.md](docs/SPEC.md).
 
-Stack : Next.js (App Router) + TypeScript strict, Tailwind CSS + shadcn/ui, Supabase (Postgres, Auth), Vitest. Déploiement Vercel.
+Stack : Next.js (App Router) + TypeScript strict, Tailwind CSS + shadcn/ui, Supabase (Postgres, Auth), Recharts, Vitest. Déploiement Vercel.
 
 ## Lancer le projet
 
@@ -116,3 +116,18 @@ Réglages Supabase (Authentication) :
 - Erreur 401 : la synchro s'arrête et la page affiche « Clé Garmin expirée ou invalide ». Les autres erreurs (une activité illisible, un point d'accès en panne) sont notées sans arrêter le reste.
 - La route tourne sans session : elle utilise la clé secrète Supabase (`SUPABASE_SECRET_KEY`) et le compte de `ALLOWED_EMAIL`.
 - Page `/synchro` (« État de la synchro ») : dernière synchro (automatique ou manuelle), activités et journées ajoutées, erreurs, date d'expiration de la clé. Le résultat est gardé dans `app_metadata` du compte (`garmin_synchro`), modifiable seulement par le serveur : aucune nouvelle table.
+
+## Import de l'historique Garmin (1f)
+
+- Paramètres → carte Garmin → « Importer l'historique » : date de début au choix (par défaut : il y a 12 mois, au plus 5 ans).
+- Même code que la synchro quotidienne (`synchroniserPeriode` dans `lib/garmin/synchro.ts`) : mêmes points d'accès, même règle de doublon. La liste d'activités est lue page par page (20 à la fois).
+- La période est découpée en tranches de 7 jours, de la plus récente à la plus ancienne. Chaque appel travaille au plus 40 s (Vercel coupe à 60 s), puis enregistre la progression dans `app_metadata` (`garmin_import`) : **aucune migration SQL**. Une tranche interrompue est refaite sans doublon.
+- Tant que la page est ouverte, elle relance l'import elle-même. On peut la fermer : « Reprendre » repart de la dernière tranche terminée, et la tâche Cron du matin avance aussi l'import après la synchro.
+- Erreur 429 (trop d'appels) : pause pendant le délai demandé par Garmin (`Retry-After`, entre 1 min et 1 h; 1 min par défaut), puis reprise. Garmin injoignable : pause de 5 min. Clé refusée (401) : arrêt; on reprend une fois la clé corrigée.
+- Limite de période : Garmin ne documente aucune limite. Si la liste d'activités d'une tranche est refusée (HTTP 400 ou 422), l'import s'arrête et affiche « Garmin refuse les activités avant le … ». Un refus de la santé seule est signalé sans arrêter les activités.
+
+## Statistiques, export et accueil (1f)
+
+- Page `/statistiques` : heures, km, D+ et temps par zone FC par semaine (12 dernières), mois (12 derniers) ou année, par sport ou au total, avec une ligne Total. Histogramme empilé du temps par zone sur les 12 dernières semaines (Recharts). Calculs purs dans `lib/metrics/statistiques.ts`. Semaines du lundi au dimanche, à l'heure de Toronto.
+- Export CSV (Paramètres → « Exporter mes données ») : `/api/export/<table>` pour `activities`, `wellness_daily`, `thresholds`, `zones`, `races`. UTF-8 avec BOM, sans la colonne `user_id`, lu à travers la RLS.
+- Accueil : totaux de la semaine en cours par sport, comptes à rebours des courses en semaines, état de la dernière synchro Garmin (et de l'import de l'historique s'il est en cours).

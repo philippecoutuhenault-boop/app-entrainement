@@ -19,6 +19,8 @@ export interface ResultatAppel {
   corps: CorpsReponse;
   /** Message lisible quand Garmin refuse la clé (401 après une nouvelle demande de jeton). */
   message?: string;
+  /** Erreur 429 : délai demandé par Garmin (en-tête Retry-After), en secondes. */
+  reessayerApresS?: number;
 }
 
 export interface OptionsAppel {
@@ -40,6 +42,19 @@ export function urlGarmin(chemin: string): string {
     throw new ErreurGarmin(`Seul l'hôte ${HOTE_GARMIN} est permis.`);
   }
   return url.toString();
+}
+
+/**
+ * En-tête Retry-After : un nombre de secondes ou une date HTTP. undefined s'il
+ * est absent ou illisible.
+ */
+export function lireRetryAfter(valeur: string | null, maintenant: Date = new Date()): number | undefined {
+  if (valeur === null) return undefined;
+  const texte = valeur.trim();
+  if (/^\d+$/.test(texte)) return Number(texte);
+  const date = Date.parse(texte);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, Math.ceil((date - maintenant.getTime()) / 1000));
 }
 
 function estTypeTexte(type: string): boolean {
@@ -99,6 +114,10 @@ export function creerClientGarmin(options: { jeton: GestionnaireJeton; fetch?: F
         corps: await lireCorps(reponse, typeContenu ?? ""),
       };
       if (reponse.status === 401) resultat.message = MESSAGE_CLE_REFUSEE;
+      if (reponse.status === 429) {
+        const delai = lireRetryAfter(reponse.headers.get("retry-after"));
+        if (delai !== undefined) resultat.reessayerApresS = delai;
+      }
       return resultat;
     },
   };

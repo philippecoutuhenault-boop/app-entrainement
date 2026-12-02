@@ -63,6 +63,35 @@ function jours({ debut, fin }: Periode): string[] {
 const plage = ({ debut, fin }: Periode) =>
   new URLSearchParams({ startDate: debut, endDate: fin }).toString();
 
+/** Taille d'une page de la liste d'activités. */
+export const TAILLE_PAGE_ACTIVITES = 20;
+
+/** Liste d'activités d'une période, une page à la fois (start = rang de la première). */
+export function cheminListeActivites(periode: Periode, start = 0, limit = TAILLE_PAGE_ACTIVITES): string {
+  return `/activitylist-service/activities/search/activities?${new URLSearchParams({
+    start: String(start),
+    limit: String(limit),
+    startDate: periode.debut,
+    endDate: periode.fin,
+  })}`;
+}
+
+/** Durée d'une tranche de l'import de l'historique, en jours. */
+export const JOURS_PAR_TRANCHE = 7;
+
+/**
+ * Découpe [debut, fin] en tranches d'au plus « jours » jours, de la plus
+ * récente à la plus ancienne. La dernière tranche peut être plus courte.
+ */
+export function decouperPeriode(debut: string, fin: string, jours = JOURS_PAR_TRANCHE): Periode[] {
+  const tranches: Periode[] = [];
+  for (let f = fin; f >= debut; f = ajouterJours(f, -jours)) {
+    const d = ajouterJours(f, -(jours - 1));
+    tranches.push({ debut: d < debut ? debut : d, fin: f });
+  }
+  return tranches;
+}
+
 /** Identifiant d'activité Garmin : chiffres seulement. */
 export function estIdActivite(id: string): boolean {
   return /^\d{1,20}$/.test(id);
@@ -79,14 +108,7 @@ export function cheminsDiagnostic(
 ): string[] {
   switch (type) {
     case "activites":
-      return [
-        `/activitylist-service/activities/search/activities?${new URLSearchParams({
-          start: "0",
-          limit: "20",
-          startDate: periode.debut,
-          endDate: periode.fin,
-        })}`,
-      ];
+      return [cheminListeActivites(periode)];
     case "fit":
       if (!idActivite || !estIdActivite(idActivite)) {
         throw new Error("Identifiant d'activité manquant ou invalide (chiffres seulement).");

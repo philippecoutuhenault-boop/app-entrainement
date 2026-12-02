@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifierSecretCron } from "@/lib/garmin/secret-cron";
+import { avancerImportGarmin, BUDGET_MS } from "@/lib/garmin/import-historique.server";
 import { lancerSynchroGarmin } from "@/lib/garmin/synchro.server";
 
 /** Plusieurs .FIT à télécharger : on laisse jusqu'à 60 s (runtime Node, dynamique : lit les en-têtes). */
@@ -21,12 +22,24 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const depart = Date.now();
     const r = await lancerSynchroGarmin("cron");
+    // Import de l'historique en cours ou en pause échue : il avance dans le temps qui reste.
+    const reste = BUDGET_MS - (Date.now() - depart);
+    let importHistorique: string | null = null;
+    if (!r.cleRefusee && reste > 5_000) {
+      try {
+        importHistorique = (await avancerImportGarmin(reste))?.statut ?? null;
+      } catch (e) {
+        console.error("Import de l'historique Garmin (Cron) : échec", e);
+      }
+    }
     return NextResponse.json({
       activites: r.activites,
       journees: r.journees,
       erreurs: r.erreurs,
       cleRefusee: r.cleRefusee,
+      importHistorique,
     });
   } catch (e) {
     console.error("Synchro Garmin : échec", e);
