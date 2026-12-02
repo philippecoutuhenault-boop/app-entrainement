@@ -4,6 +4,7 @@
  * quotidienne, des tranches de 7 jours pour l'import de l'historique. Sans accès direct au réseau ni à la
  * base : le client Garmin et le dépôt sont fournis par l'appelant.
  */
+import { expliquerErreur } from "@/lib/activites/erreur-base";
 import { importerOctetsFit, type DepotImport } from "@/lib/activites/import-commun";
 import { dateLocale } from "@/lib/dates";
 import type { ClientGarmin, ResultatAppel } from "@/lib/garmin/client";
@@ -79,6 +80,10 @@ function verifierRefus(r: ResultatAppel) {
   if (r.statut === 429) throw new TropDAppels(r.reessayerApresS);
 }
 
+/** « Pas de données » : HTTP 204, ou 200 sans corps. */
+export const estReponseVide = (r: ResultatAppel): boolean =>
+  r.statut === 204 || (r.statut === 200 && r.corps.type === "vide");
+
 const libelleActivite = (a: ActiviteListe) =>
   `Activité ${dateLocale(a.debut)} ${a.type} (${a.idGarmin})`;
 
@@ -115,10 +120,14 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
   const { client, depot, compteurs, noterErreur } = options;
   const bilan: BilanPeriode = { activitesRefusees: false, santeRefusee: false };
 
-  /** JSON d'un chemin, ou null (erreur notée) si Garmin ne répond pas 200 avec du JSON. */
+  /**
+   * JSON d'un chemin, ou null si Garmin n'a pas de données (HTTP 204 ou corps
+   * vide, sans erreur) ou ne répond pas 200 avec du JSON (erreur notée).
+   */
   async function lireJson(chemin: string, libelle: string, siRefus: () => void): Promise<unknown> {
     const r = await client.appeler(chemin);
     verifierRefus(r);
+    if (estReponseVide(r)) return null;
     if (r.statut !== 200 || r.corps.type !== "json") {
       if (CODES_PERIODE_REFUSEE.has(r.statut)) siRefus();
       noterErreur(`${libelle} : réponse inattendue de Garmin (HTTP ${r.statut}).`);
@@ -166,7 +175,11 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
         noterErreur(`${libelleActivite(a)} : ${e instanceof ErreurZip ? e.message : "fichier illisible."}`);
         continue;
       }
-      const imp = await importerOctetsFit(fit, depot, { source: "garmin", idExterne: a.idGarmin });
+      const imp = await importerOctetsFit(fit, depot, {
+        source: "garmin",
+        idExterne: a.idGarmin,
+        typeGarmin: a.type === "inconnu" ? undefined : a.type,
+      });
       if (imp.statut === "erreur") noterErreur(`${libelleActivite(a)} : ${imp.message}`);
       else if (imp.statut === "importe") compteurs.activites.ajoutees += 1;
       else compteurs.activites.doublons += 1;
@@ -188,7 +201,7 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
         else compteurs.journees.ajoutees += 1;
       } catch (e) {
         console.error("Synchro Garmin : santé", j.date, e);
-        noterErreur(`Santé ${j.date} : enregistrement impossible.`);
+        noterErreur(`Santé ${j.date} : enregistrement impossible (${expliquerErreur(e)}).`);
       }
     }
   }

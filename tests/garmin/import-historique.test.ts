@@ -83,7 +83,8 @@ function garmin(h: ReturnType<typeof horloge>, regle?: Regle) {
     const avecSante = couvre(debut, fin, "2026-11-30") || couvre(debut, fin, "2026-11-29") || couvre(debut, fin, "2026-12-01");
     if (p.startsWith("/usersummary-service/")) return json(avecSante ? fixtures.resume() : { data: [] });
     if (p.startsWith("/sleep-service/")) return json(avecSante ? fixtures.sommeil() : []);
-    if (p.startsWith("/hrv-service/")) return json(avecSante ? fixtures.vfc() : { hrvSummaries: [] });
+    // Comme en production : sans données, Garmin répond 204 pour la VFC.
+    if (p.startsWith("/hrv-service/")) return avecSante ? json(fixtures.vfc()) : vide(204);
     return vide(404);
   }) as Fetch;
   const jeton = creerGestionnaireJeton({ lireCle: () => "cle", fetch: fetchFn, maintenant: () => h.maintenant().getTime() });

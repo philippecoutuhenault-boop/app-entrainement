@@ -98,6 +98,19 @@ describe("synchro Garmin (fixtures réels)", () => {
     });
   });
 
+  it.each([
+    ["virtual_run", "course", "virtuel"],
+    ["virtual_ride", "home_trainer", "virtuel"],
+    ["sport_garmin_inconnu", "course", null],
+  ])("type Garmin %s : enregistré (%s / %s), nom d'origine gardé", async (typeKey, sport, sousSport) => {
+    const liste = listeCourse().map((a) => ({ ...a, activityType: { typeKey } }));
+    const d = depotSynchro();
+    const r = await lancer(garmin({ "/activitylist-service/": () => json(liste) }).client, d.depot);
+    expect(r.erreurs).toEqual([]);
+    expect(r.activites.ajoutees).toBe(1);
+    expect(d.activites[0]).toMatchObject({ sport, sous_sport: sousSport, sport_origine: typeKey });
+  });
+
   it("une activité déjà importée par .FIT n'est pas dupliquée", async () => {
     // Le même .FIT importé à la main en 1d : source « fit », début identique.
     const d = depotSynchro([
@@ -169,6 +182,20 @@ describe("synchro Garmin (fixtures réels)", () => {
     const r = await lancer(garmin({ "/hrv-service/": () => vide(500) }).client, depotSynchro().depot);
     expect(r.erreurs).toEqual(["VFC : réponse inattendue de Garmin (HTTP 500)."]);
     expect(r.journees.ajoutees).toBe(3);
+  });
+
+  it("VFC en HTTP 204 (pas de données) : aucune erreur, le reste est enregistré", async () => {
+    const r = await lancer(garmin({ "/hrv-service/": () => vide(204) }).client, depotSynchro().depot);
+    expect(r.erreurs).toEqual([]);
+    expect(r.journees.ajoutees).toBe(3);
+  });
+
+  it("liste d'activités en HTTP 204 ou corps vide : aucune activité, aucune erreur", async () => {
+    for (const reponse of [() => vide(204), () => new Response("", { status: 200 })]) {
+      const r = await lancer(garmin({ "/activitylist-service/": reponse }).client, depotSynchro().depot);
+      expect(r.erreurs).toEqual([]);
+      expect(r.activites).toEqual({ ajoutees: 0, doublons: 0, dejaSynchronisees: 0 });
+    }
   });
 
   it("Garmin injoignable : message lisible", async () => {

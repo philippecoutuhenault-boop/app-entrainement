@@ -50,6 +50,38 @@ describe("construireImport", () => {
   });
 });
 
+describe("construireImport : valeurs hors des limites de la base", () => {
+  const base = analyserFit(lireFixture("course-2026-11-19.fit"));
+  const avec = (resume: Partial<typeof base.resume>) =>
+    construireImport({ ...base, resume: { ...base.resume, ...resume } }, { idExterne: "x", cheminFichier: "x", zonesFc: [] })
+      .activite;
+
+  it("FC 0 (Zwift sans ceinture cardio) : FC moyenne et max à null", () => {
+    expect(avec({ fcMoy: 0, fcMax: 0 })).toMatchObject({ fc_moy: null, fc_max: null });
+  });
+
+  it("FC aberrante (> 250) : null", () => {
+    expect(avec({ fcMoy: 140, fcMax: 255 })).toMatchObject({ fc_moy: 140, fc_max: null });
+  });
+
+  it("puissance, distance et D+ négatifs ou trop grands : null", () => {
+    expect(avec({ puissanceMoy: -1, puissanceNorm: 40_000, distanceM: -5, deniveleM: 2_000_000 })).toMatchObject({
+      puissance_moy: null,
+      puissance_norm: null,
+      distance_m: null,
+      denivele_pos_m: null,
+    });
+  });
+
+  it("valeurs valides gardées (FC arrondie)", () => {
+    expect(avec({ fcMoy: 137.6, puissanceMoy: 0, distanceM: 0 })).toMatchObject({
+      fc_moy: 138,
+      puissance_moy: 0,
+      distance_m: 0,
+    });
+  });
+});
+
 describe("estNomFit", () => {
   it.each([
     ["course.fit", true],

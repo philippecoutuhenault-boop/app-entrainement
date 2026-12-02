@@ -3,12 +3,14 @@
  * Connect : durée, distance et D+ sont lus, jamais recalculés. Pur.
  */
 import { ErreurFit, type MessagesFit } from "@/lib/fit/decodage";
-import { sportDepuisFit, type SousSport, type SportActivite } from "@/lib/fit/sport";
+import { origineFit, sportDepuisFit, type SousSport, type SportActivite } from "@/lib/fit/sport";
 
 export interface ResumeActivite {
   debut: Date;
   sport: SportActivite;
   sousSport: SousSport | null;
+  /** Nom d'origine du sport (ex. « virtual_ride » ou « running/treadmill »), gardé tel quel. */
+  sportOrigine: string | null;
   /** total_timer_time (chrono en marche), s */
   dureeS: number;
   /** total_elapsed_time (pauses comprises), s */
@@ -47,6 +49,7 @@ export function resumeDepuisFit(messages: MessagesFit): ResumeActivite {
     debut: s.startTime,
     sport,
     sousSport,
+    sportOrigine: origineFit(s.sport, s.subSport),
     dureeS: duree,
     dureeEcouleeS: nombre(s.totalElapsedTime) ?? duree,
     distanceM: nombre(s.totalDistance),
