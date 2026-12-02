@@ -59,7 +59,23 @@ export interface ActiviteAImporter {
   fichier_fit: string;
 }
 
-const entier = (v: number | null) => (v === null ? null : Math.round(v));
+/**
+ * Valeur gardée seulement si elle respecte les contraintes de la table
+ * activities; sinon null (« -- » comme dans Garmin Connect). Ex. : sans
+ * ceinture cardio, Zwift écrit une FC moyenne de 0.
+ */
+const borne = (v: number | null, min: number, max: number): number | null =>
+  v === null || !Number.isFinite(v) || v < min || v > max ? null : v;
+const entierBorne = (v: number | null, min: number, max: number) =>
+  borne(v === null ? null : Math.round(v), min, max);
+
+/** Limites des colonnes de activities (contraintes check et types). */
+export const LIMITES_ACTIVITE = {
+  fc: [20, 250],
+  puissance: [0, 32_767], // smallint
+  distance: [0, 999_999_999], // numeric(10, 1)
+  denivele: [0, 999_999], // numeric(7, 1)
+} as const;
 
 export function construireImport(
   analyse: AnalyseFit,
@@ -79,14 +95,14 @@ export function construireImport(
       sport: r.sport,
       sous_sport: r.sousSport,
       sport_origine: r.sportOrigine,
-      duree_s: Math.round(r.dureeS),
-      duree_ecoulee_s: Math.round(r.dureeEcouleeS),
-      distance_m: r.distanceM,
-      denivele_pos_m: r.deniveleM,
-      fc_moy: entier(r.fcMoy),
-      fc_max: entier(r.fcMax),
-      puissance_moy: entier(r.puissanceMoy),
-      puissance_norm: entier(r.puissanceNorm),
+      duree_s: Math.max(0, Math.round(r.dureeS)),
+      duree_ecoulee_s: Math.max(0, Math.round(r.dureeEcouleeS)),
+      distance_m: borne(r.distanceM, ...LIMITES_ACTIVITE.distance),
+      denivele_pos_m: borne(r.deniveleM, ...LIMITES_ACTIVITE.denivele),
+      fc_moy: entierBorne(r.fcMoy, ...LIMITES_ACTIVITE.fc),
+      fc_max: entierBorne(r.fcMax, ...LIMITES_ACTIVITE.fc),
+      puissance_moy: entierBorne(r.puissanceMoy, ...LIMITES_ACTIVITE.puissance),
+      puissance_norm: entierBorne(r.puissanceNorm, ...LIMITES_ACTIVITE.puissance),
       temps_par_zone: calculerTempsParZone(analyse, options.zonesFc),
       fichier_fit: options.cheminFichier,
     },
