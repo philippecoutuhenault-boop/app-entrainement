@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ErreurBase } from "@/lib/activites/erreur-base";
 import type { DepotImport } from "@/lib/activites/import-commun";
 import { getZonesAt } from "@/lib/seuils/zones-a-date";
 
@@ -22,14 +23,14 @@ export function creerDepotSupabase(client: SupabaseClient, userId: string): Depo
         p_debut: debut.toISOString(),
         p_sport: sport,
       });
-      if (error) throw new Error(`${error.code} ${error.message}`);
+      if (error) throw new ErreurBase(error.code, error.message, error.details);
       return typeof data === "string" ? data : null;
     },
     async televerser(chemin, octets) {
       const { error } = await client.storage
         .from(BUCKET_FIT)
         .upload(chemin, octets, { contentType: "application/octet-stream", upsert: true });
-      if (error) throw new Error(error.message);
+      if (error) throw new ErreurBase(undefined, error.message);
     },
     async supprimerFichier(chemin) {
       await client.storage.from(BUCKET_FIT).remove([chemin]);
@@ -45,7 +46,7 @@ export function creerDepotSupabase(client: SupabaseClient, userId: string): Depo
         p_activite: activite,
         p_flux: flux,
       });
-      if (error) throw new Error(`${error.code} ${error.message}`);
+      if (error) throw new ErreurBase(error.code, error.message, error.details);
       return data as { statut: "importe" | "doublon"; id: string };
     },
   };

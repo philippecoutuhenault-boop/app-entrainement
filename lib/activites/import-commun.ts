@@ -6,6 +6,7 @@
  * L'accès à la base passe par un DepotImport (session ou clé secrète).
  */
 import { createHash } from "node:crypto";
+import { expliquerErreur } from "@/lib/activites/erreur-base";
 import { analyserFit, construireImport, type ActiviteAImporter, type AnalyseFit } from "@/lib/activites/preparation";
 import { ErreurFit } from "@/lib/fit/decodage";
 import type { FluxEncode } from "@/lib/fit/flux";
@@ -74,7 +75,7 @@ export async function importerOctetsFit(
     doublon = await depot.trouverDoublon(resume.debut, resume.sport);
   } catch (e) {
     console.error("Import .FIT : recherche de doublon", e);
-    return erreur("Vérification des doublons impossible pour le moment. Réessaie.");
+    return erreur(`Vérification des doublons impossible : ${expliquerErreur(e)}.`);
   }
   if (doublon) return { statut: "doublon", id: doublon, analyse };
 
@@ -84,7 +85,7 @@ export async function importerOctetsFit(
     await depot.televerser(chemin, octets);
   } catch (e) {
     console.error("Import .FIT : téléversement", e);
-    return erreur("Enregistrement du fichier impossible pour le moment. Réessaie.");
+    return erreur(`Enregistrement du fichier .FIT impossible : ${expliquerErreur(e)}.`);
   }
 
   try {
@@ -102,6 +103,6 @@ export async function importerOctetsFit(
   } catch (e) {
     console.error("Import .FIT : enregistrement", e);
     await depot.supprimerFichier(chemin).catch(() => undefined);
-    return erreur("Enregistrement de l'activité impossible pour le moment. Réessaie.");
+    return erreur(`Enregistrement de l'activité refusé : ${expliquerErreur(e)}.`);
   }
 }

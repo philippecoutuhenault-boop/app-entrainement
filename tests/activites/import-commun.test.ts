@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { ErreurBase } from "@/lib/activites/erreur-base";
 import { importerOctetsFit } from "@/lib/activites/import-commun";
 import { depotMemoire } from "./depot-memoire";
 
@@ -75,7 +76,46 @@ describe("importerOctetsFit", () => {
     const console_ = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const r = await importerOctetsFit(fit, m.depot, { source: "fit" });
     console_.mockRestore();
-    expect(r).toEqual({ statut: "erreur", message: "Enregistrement de l'activité impossible pour le moment. Réessaie." });
+    expect(r).toEqual({ statut: "erreur", message: "Enregistrement de l'activité refusé : base indisponible." });
     expect(m.fichiers.size).toBe(0);
+  });
+
+  it("contrainte de la base refusée : la vraie cause est dans le message", async () => {
+    const m = depotMemoire();
+    m.depot.importer = async () => {
+      throw new ErreurBase(
+        "23514",
+        'new row for relation "activities" violates check constraint "activities_sous_sport_check"',
+      );
+    };
+    const console_ = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const r = await importerOctetsFit(fit, m.depot, { source: "fit" });
+    console_.mockRestore();
+    expect(r).toEqual({
+      statut: "erreur",
+      message:
+        "Enregistrement de l'activité refusé : valeur hors des limites acceptées par la base (contrainte activities_sous_sport_check).",
+    });
+  });
+
+  it("échec du téléversement ou de la recherche de doublon : cause affichée", async () => {
+    const console_ = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const m = depotMemoire();
+    m.depot.televerser = async () => {
+      throw new ErreurBase(undefined, "The object exceeded the maximum allowed size");
+    };
+    expect(await importerOctetsFit(fit, m.depot, { source: "fit" })).toEqual({
+      statut: "erreur",
+      message: "Enregistrement du fichier .FIT impossible : The object exceeded the maximum allowed size.",
+    });
+    const m2 = depotMemoire();
+    m2.depot.trouverDoublon = async () => {
+      throw new ErreurBase("42501", "permission denied for function trouver_doublon_pour");
+    };
+    expect(await importerOctetsFit(fit, m2.depot, { source: "fit" })).toEqual({
+      statut: "erreur",
+      message: "Vérification des doublons impossible : accès refusé par la base (droits ou sécurité des lignes).",
+    });
+    console_.mockRestore();
   });
 });

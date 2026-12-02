@@ -4,6 +4,7 @@
  * quotidienne, des tranches de 7 jours pour l'import de l'historique. Sans accès direct au réseau ni à la
  * base : le client Garmin et le dépôt sont fournis par l'appelant.
  */
+import { expliquerErreur } from "@/lib/activites/erreur-base";
 import { importerOctetsFit, type DepotImport } from "@/lib/activites/import-commun";
 import { dateLocale } from "@/lib/dates";
 import type { ClientGarmin, ResultatAppel } from "@/lib/garmin/client";
@@ -200,7 +201,7 @@ export async function synchroniserPeriode(periode: Periode, options: OptionsPeri
         else compteurs.journees.ajoutees += 1;
       } catch (e) {
         console.error("Synchro Garmin : santé", j.date, e);
-        noterErreur(`Santé ${j.date} : enregistrement impossible.`);
+        noterErreur(`Santé ${j.date} : enregistrement impossible (${expliquerErreur(e)}).`);
       }
     }
   }

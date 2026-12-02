@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creerDepotSupabase } from "@/lib/activites/depot-supabase";
+import { ErreurBase } from "@/lib/activites/erreur-base";
 import { estCourrielAutorise } from "@/lib/auth/courriel";
 import { lireCourrielAutorise } from "@/lib/env";
 import { CHAMP_SYNCHRO, lireResultatSynchro } from "@/lib/garmin/etat-synchro";
@@ -50,7 +51,7 @@ export function creerDepotSynchro(admin: SupabaseClient, userId: string): DepotS
       const { error } = await admin
         .from("wellness_daily")
         .upsert({ user_id: userId, date, source: "garmin", ...valeurs }, { onConflict: "user_id,date" });
-      if (error) throw new Error(`${error.code} ${error.message}`);
+      if (error) throw new ErreurBase(error.code, error.message, error.details);
     },
   };
 }
