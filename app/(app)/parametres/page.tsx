@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { AvertissementCle } from "@/components/garmin/avertissement-cle";
 import { ImportHistorique } from "@/components/garmin/import-historique";
 import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
@@ -7,6 +8,7 @@ import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
 import { SectionSport } from "@/components/parametres/section-sport";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LIBELLES_TABLE, TABLES_EXPORT } from "@/lib/export/csv";
 import { lireExpirationCle } from "@/lib/garmin/cle";
 import { dateMinimum, ilYaDouzeMois } from "@/lib/garmin/import-historique";
 import { lireImportHistorique } from "@/lib/garmin/import-historique.server";
@@ -83,6 +85,31 @@ export default async function Parametres() {
             dateMin={dateMinimum(date)}
             aujourdhui={date}
           />
+        </CardContent>
+      </Card>
+
+      <Card id="export">
+        <CardHeader>
+          <CardTitle className="text-lg">Exporter mes données</CardTitle>
+          <CardDescription>
+            Un fichier CSV par table (UTF-8, virgule), qui s&apos;ouvre dans Excel ou Numbers.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="flex flex-wrap gap-2">
+            {TABLES_EXPORT.map((t) => (
+              <li key={t}>
+                <a
+                  href={`/api/export/${t}`}
+                  download
+                  className={buttonVariants({ variant: "outline", size: "lg", className: "min-h-11" })}
+                >
+                  <Download aria-hidden />
+                  {LIBELLES_TABLE[t]}
+                </a>
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
     </main>
