@@ -12,7 +12,16 @@ const ECART = 2;
  * largeur moyenne; une étape sans cible est basse et neutre. Chaque barre a
  * son libellé (zone écrite) en info-bulle.
  */
-export function GraphiqueSeance({ barres, compact = false }: { barres: BarreSeance[]; compact?: boolean }) {
+export function GraphiqueSeance({
+  barres,
+  compact = false,
+  dureeAxeS,
+}: {
+  barres: BarreSeance[];
+  compact?: boolean;
+  /** Durée représentée par toute la largeur (s), pour partager l'axe du temps avec un autre graphique. */
+  dureeAxeS?: number;
+}) {
   if (barres.length === 0) {
     return (
       <p className="flex h-16 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
@@ -23,11 +32,13 @@ export function GraphiqueSeance({ barres, compact = false }: { barres: BarreSean
   const connues = barres.flatMap((b) => (b.dureeS ? [b.dureeS] : []));
   const parDefaut = connues.length ? connues.reduce((a, b) => a + b, 0) / connues.length : 300;
   const durees = barres.map((b) => b.dureeS ?? parDefaut);
-  const total = durees.reduce((a, b) => a + b, 0);
-  const echelle = (LARGEUR - ECART * (barres.length - 1)) / total;
+  const total = Math.max(durees.reduce((a, b) => a + b, 0), dureeAxeS ?? 0);
+  // Avec un axe partagé, pas d'écart entre les barres : la position suit exactement le temps.
+  const ecart = dureeAxeS ? 0 : ECART;
+  const echelle = (LARGEUR - ecart * (barres.length - 1)) / total;
 
   const largeurs = durees.map((d) => Math.max(1, d * echelle));
-  const positions = largeurs.map((_, i) => largeurs.slice(0, i).reduce((a, l) => a + l + ECART, 0));
+  const positions = largeurs.map((_, i) => largeurs.slice(0, i).reduce((a, l) => a + l + ecart, 0));
   const resume = barres
     .map((b) => b.libelle)
     .slice(0, 12)
