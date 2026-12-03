@@ -3,11 +3,21 @@
  * UTF-8 avec BOM (Excel reconnaît les accents), virgule, fins de ligne CRLF (RFC 4180).
  */
 
-export const TABLES_EXPORT = ["activities", "wellness_daily", "thresholds", "zones", "races"] as const;
+export const TABLES_EXPORT = [
+  "activities",
+  "planned_workouts",
+  "workout_templates",
+  "wellness_daily",
+  "thresholds",
+  "zones",
+  "races",
+] as const;
 export type TableExport = (typeof TABLES_EXPORT)[number];
 
 export const LIBELLES_TABLE: Record<TableExport, string> = {
   activities: "Activités",
+  planned_workouts: "Séances prévues",
+  workout_templates: "Séances types",
   wellness_daily: "Santé quotidienne (wellness_daily)",
   thresholds: "Seuils",
   zones: "Zones",
