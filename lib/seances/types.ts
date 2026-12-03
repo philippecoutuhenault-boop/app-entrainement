@@ -46,6 +46,8 @@ export interface ActiviteCalendrier {
   charge: number | null;
   /** null = pas encore calculée. */
   methodeCharge: MethodeCharge | null;
+  /** Séance prévue liée, ou null. */
+  seanceId: string | null;
 }
 
 /* ---------- Lignes Supabase ---------- */
@@ -94,6 +96,7 @@ export interface LigneActiviteCalendrier {
   denivele_pos_m: Num;
   charge: Num;
   methode_charge: string | null;
+  planned_workout_id: string | null;
 }
 
 export const COLONNES_SEANCE =
@@ -101,7 +104,7 @@ export const COLONNES_SEANCE =
 export const COLONNES_MODELE =
   "id, nom, sport, sous_sport, type, structure, duree_s, distance_m, denivele_pos_m, notes, tags";
 export const COLONNES_ACTIVITE_CALENDRIER =
-  "id, debut, sport, sous_sport, type, duree_s, distance_m, denivele_pos_m, charge, methode_charge";
+  "id, debut, sport, sous_sport, type, duree_s, distance_m, denivele_pos_m, charge, methode_charge, planned_workout_id";
 
 const typeOuNull = (v: string | null) => (estTypeSeance(v) ? v : null);
 
@@ -151,6 +154,7 @@ export function versActiviteCalendrier(l: LigneActiviteCalendrier): ActiviteCale
     deniveleM: nombre(l.denivele_pos_m),
     charge: nombre(l.charge),
     methodeCharge: estMethodeCharge(l.methode_charge) ? l.methode_charge : null,
+    seanceId: l.planned_workout_id,
   };
 }
 

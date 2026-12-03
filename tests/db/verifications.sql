@@ -378,6 +378,81 @@ end;
 $$;
 reset role;
 
+-- 4h. Prévu vs réalisé (2b) : liens automatiques, liens manuels, une activité par séance.
+set request.jwt.claim.sub = :'proprio';
+set role authenticated;
+do $$
+declare v_s1 uuid; v_s2 uuid; v_a1 uuid; v_a2 uuid; n integer;
+  v_proprio uuid := current_setting('app.proprio')::uuid;
+begin
+  insert into public.planned_workouts (date, titre, sport, type, duree_prevue_s)
+    values ('2026-12-14', 'Endurance 1 h', 'course', 'endurance', 3600) returning id into v_s1;
+  insert into public.planned_workouts (date, titre, sport, duree_prevue_s)
+    values ('2026-12-14', 'Footing 30 min', 'course', 1800) returning id into v_s2;
+  insert into public.activities (source, id_externe, debut, sport, duree_s)
+    values ('manuel', 'lien-1', '2026-12-14 07:00-05', 'course', 3500) returning id into v_a1;
+  insert into public.activities (source, id_externe, debut, sport, duree_s)
+    values ('manuel', 'lien-2', '2026-12-14 18:00-05', 'course', 1700) returning id into v_a2;
+
+  -- Deux activités proposées pour la même séance : une seule est liée.
+  n := public.appliquer_liaisons_auto_pour(v_proprio,
+    jsonb_build_array(jsonb_build_object('activite', v_a1, 'seance', v_s1),
+                      jsonb_build_object('activite', v_a2, 'seance', v_s1)));
+  if n <> 1 then raise exception 'liaison auto : 1 lien attendu, % créés', n; end if;
+  if (select liaison || ':' || type from public.activities where id = v_a1 and planned_workout_id = v_s1)
+     is distinct from 'auto:endurance' then
+    raise exception 'liaison auto : lien ou type de la séance manquant';
+  end if;
+  -- Un lien existant ne change pas.
+  n := public.appliquer_liaisons_auto_pour(v_proprio, jsonb_build_array(jsonb_build_object('activite', v_a1, 'seance', v_s2)));
+  if n <> 0 or (select planned_workout_id from public.activities where id = v_a1) <> v_s1 then
+    raise exception 'liaison auto : un lien existant a été modifié';
+  end if;
+  -- La base refuse deux activités sur une séance.
+  begin
+    update public.activities set planned_workout_id = v_s1 where id = v_a2;
+    raise exception 'deux activités liées à la même séance';
+  exception when unique_violation then null;
+  end;
+
+  -- Lien manuel : a2 prend s1, a1 est déliée à la main.
+  perform public.lier_activite_seance(v_a2, v_s1);
+  if (select planned_workout_id is null and liaison = 'manuel' from public.activities where id = v_a1) is not true
+     or (select planned_workout_id = v_s1 and liaison = 'manuel' and type = 'endurance' from public.activities where id = v_a2) is not true then
+    raise exception 'liaison manuelle : changement mal appliqué';
+  end if;
+  -- L'automatique ne touche plus une activité déliée à la main.
+  n := public.appliquer_liaisons_auto_pour(v_proprio, jsonb_build_array(jsonb_build_object('activite', v_a1, 'seance', v_s2)));
+  if n <> 0 then raise exception 'liaison auto : activité déliée à la main reliée'; end if;
+  -- Délier.
+  perform public.lier_activite_seance(v_a2, null);
+  if (select planned_workout_id is null and liaison = 'manuel' from public.activities where id = v_a2) is not true then
+    raise exception 'liaison manuelle : déliaison mal appliquée';
+  end if;
+
+  delete from public.activities where id in (v_a1, v_a2);
+  delete from public.planned_workouts where id in (v_s1, v_s2);
+end;
+$$;
+reset role;
+
+-- 4i. Synchro sans session : liens automatiques pour l'utilisateur donné.
+set request.jwt.claim.sub = '';
+set role service_role;
+do $$
+declare v_s uuid; v_a uuid; n integer; v_proprio uuid := current_setting('app.proprio')::uuid;
+begin
+  insert into public.planned_workouts (user_id, date, titre, sport) values (v_proprio, '2026-12-15', 'Vélo', 'velo_route') returning id into v_s;
+  insert into public.activities (user_id, source, id_externe, debut, sport, duree_s)
+    values (v_proprio, 'manuel', 'lien-3', '2026-12-15 12:00-05', 'home_trainer', 3600) returning id into v_a;
+  n := public.appliquer_liaisons_auto_pour(v_proprio, jsonb_build_array(jsonb_build_object('activite', v_a, 'seance', v_s)));
+  if n <> 1 then raise exception 'synchro : lien automatique non créé'; end if;
+  delete from public.activities where id = v_a;
+  delete from public.planned_workouts where id = v_s;
+end;
+$$;
+reset role;
+
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'intrus@example.test');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
@@ -398,6 +473,18 @@ begin
   if public.trouver_doublon('2026-11-28 07:00:00-05', 'course') is not null then
     raise exception 'intrus : doublon trouvé dans les activités du propriétaire';
   end if;
+
+  -- Liens : l'intrus ne voit ni ne relie les activités du propriétaire.
+  n := public.appliquer_liaisons_auto_pour(v_proprio, '[]');
+  begin
+    perform public.lier_activite_seance((select id from public.activities limit 1), null);
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.lier_activite_seance(gen_random_uuid(), null);
+    raise exception 'intrus : activité inconnue liée';
+  exception when no_data_found then null;
+  end;
 
   if public.trouver_doublon_pour(v_proprio, '2026-11-28 07:00:00-05', 'course') is not null then
     raise exception 'intrus : doublon trouvé chez le propriétaire en passant son identifiant';
@@ -513,6 +600,13 @@ do $$
 begin
   perform public.importer_activite_pour(gen_random_uuid(), '{"sport": "course"}', null);
   raise exception 'anon : importer_activite_pour permis';
+exception when insufficient_privilege then null;  -- exécution retirée, attendu
+end;
+$$;
+do $$
+begin
+  perform public.lier_activite_seance(gen_random_uuid(), null);
+  raise exception 'anon : lier_activite_seance permis';
 exception when insufficient_privilege then null;  -- exécution retirée, attendu
 end;
 $$;

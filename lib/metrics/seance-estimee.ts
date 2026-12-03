@@ -93,7 +93,7 @@ export function zoneDe(zones: readonly Zone[], valeur: number): NumeroZone | nul
 
 const zonesDuType = (zones: ZonesParType | null, type: TypeZone): Zone[] => zones?.[type] ?? [];
 
-function zoneCible(cible: Cible, zones: ZonesParType | null): NumeroZone | null {
+export function zoneCible(cible: Cible, zones: ZonesParType | null): NumeroZone | null {
   if (cible.mode === "zone") return cible.zone;
   return zoneDe(zonesDuType(zones, cible.type), (cible.min + cible.max) / 2);
 }
@@ -236,4 +236,54 @@ function arrondir(est: EstimationSeance): EstimationSeance {
     ) as Record<NumeroZone, number>,
     sansZone: Math.round(est.sansZone),
   };
+}
+
+/** Temps prévu par zone, séparé par type de cible (FC, allure, puissance). */
+export interface TempsPrevuParType {
+  parType: Record<TypeZone, Record<NumeroZone, number>>;
+  /** Secondes sans cible, sans zone connue ou de durée inconnue (non comptées). */
+  sansZone: number;
+}
+
+/**
+ * Temps prévu dans chaque zone, par type de cible (l'estimation générale les
+ * confond). Mêmes règles que estimerSeance : un bloc compte autant de fois que
+ * ses répétitions; une séance simple prend sa durée saisie et sa cible.
+ */
+export function tempsParZoneParType(
+  structure: Structure | null,
+  zones: ZonesParType | null,
+  saisies: ValeursSaisies = { dureeS: null, distanceM: null },
+): TempsPrevuParType {
+  const parType = {
+    fc: zonesVides(),
+    allure: zonesVides(),
+    puissance: zonesVides(),
+  } as Record<TypeZone, Record<NumeroZone, number>>;
+  let sansZone = 0;
+  const ajouter = (dureeS: number | null, cible: Cible | null, fois: number) => {
+    if (dureeS === null) return;
+    const zone = cible ? zoneCible(cible, zones) : null;
+    if (cible && zone) parType[cible.type][zone] += dureeS * fois;
+    else sansZone += dureeS * fois;
+  };
+
+  const elements = structure?.elements ?? [];
+  if (elements.length === 0) {
+    const cible = structure?.cible ?? null;
+    let dureeS = saisies.dureeS;
+    const v = vitesseCible(cible, zones);
+    if (dureeS === null && saisies.distanceM !== null && v) dureeS = (saisies.distanceM / 1000 / v) * 3600;
+    ajouter(dureeS, cible, 1);
+  } else {
+    for (const el of elements) {
+      const etapes = estBloc(el) ? el.etapes : [el];
+      const fois = estBloc(el) ? el.repetitions : 1;
+      for (const e of etapes) ajouter(dureeDistanceEtape(e, zones).dureeS, e.cible, fois);
+    }
+  }
+  for (const t of Object.keys(parType) as TypeZone[]) {
+    for (const n of NUMEROS_ZONE) parType[t][n] = Math.round(parType[t][n]);
+  }
+  return { parType, sansZone: Math.round(sansZone) };
 }

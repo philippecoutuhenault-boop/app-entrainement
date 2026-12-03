@@ -4,7 +4,8 @@
  */
 import { ajouterJours, debutSemaine } from "@/lib/dates";
 import type { SousSport, SportActivite } from "@/lib/fit/sport";
-import { formaterHeure } from "@/lib/format";
+import { formaterDureeHeures, formaterHeure } from "@/lib/format";
+import { texteChargePrevue } from "@/lib/charge/affichage";
 import { jourActivite } from "@/lib/calendrier/semaines";
 import { totauxSemaine, type TotauxSemaine } from "@/lib/calendrier/totaux";
 import type { ChargeEstimee } from "@/lib/metrics/charge/seance-planifiee";
@@ -29,6 +30,14 @@ export interface CartePrevue {
   chargePartielle: boolean;
 }
 
+/** Valeurs prévues de la séance liée à une activité (mention sous la carte réalisée). */
+export interface PrevuLie {
+  seanceId: string;
+  dureeS: number | null;
+  charge: number | null;
+  chargePartielle: boolean;
+}
+
 export interface CarteRealisee {
   id: string;
   jour: string;
@@ -43,6 +52,8 @@ export interface CarteRealisee {
   charge: number | null;
   /** null = pas encore calculée. */
   methodeCharge: MethodeCharge | null;
+  /** Séance prévue liée (une seule carte réalisée l'affiche), ou null. */
+  prevu: PrevuLie | null;
 }
 
 const SANS_CHARGE: ChargeEstimee = { charge: null, partielle: false };
@@ -64,7 +75,13 @@ export function versCartePrevue(s: SeancePrevue, charge: ChargeEstimee = SANS_CH
   };
 }
 
-export function versCarteRealisee(a: ActiviteCalendrier): CarteRealisee {
+/** Mention de la séance liée : sa carte prévue (si on l'a lue), sinon rien. */
+export function prevuDe(seance: CartePrevue | undefined): PrevuLie | null {
+  if (!seance) return null;
+  return { seanceId: seance.id, dureeS: seance.dureeS, charge: seance.charge, chargePartielle: seance.chargePartielle };
+}
+
+export function versCarteRealisee(a: ActiviteCalendrier, prevu: PrevuLie | null = null): CarteRealisee {
   return {
     id: a.id,
     jour: jourActivite(a.debut),
@@ -77,7 +94,30 @@ export function versCarteRealisee(a: ActiviteCalendrier): CarteRealisee {
     deniveleM: a.deniveleM,
     charge: a.charge,
     methodeCharge: a.methodeCharge,
+    prevu,
   };
+}
+
+/**
+ * « prévu : 1 h 00 · 55 » sous une carte réalisée liée : durée et charge
+ * prévues, en texte neutre (« ≥ » si la charge prévue est partielle).
+ */
+export function textePrevu(p: PrevuLie): string {
+  const parties = [
+    p.dureeS ? formaterDureeHeures(p.dureeS) : null,
+    p.charge === null ? null : texteChargePrevue({ charge: p.charge, partielle: p.chargePartielle }),
+  ].filter(Boolean);
+  return `prévu : ${parties.length ? parties.join(" · ") : "—"}`;
+}
+
+/**
+ * Séances prévues à afficher comme cartes : une séance liée à une activité
+ * affichée n'a plus sa propre carte (elle est mentionnée sous la carte
+ * réalisée). Les totaux de la semaine comptent toujours toutes les séances.
+ */
+export function prevuesNonLiees(prevues: readonly CartePrevue[], realisees: readonly CarteRealisee[]): CartePrevue[] {
+  const liees = new Set(realisees.flatMap((r) => (r.prevu ? [r.prevu.seanceId] : [])));
+  return prevues.filter((p) => !liees.has(p.id));
 }
 
 /** Séances prévues d'un jour, dans l'ordre de la journée. */

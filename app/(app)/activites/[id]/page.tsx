@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChoixTypeActivite } from "@/components/activites/choix-type";
+import { ChoixLiaison } from "@/components/liaison/choix-liaison";
 import { PastilleZone } from "@/components/theme/pastille-zone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { lireActivite } from "@/lib/activites/lecture";
 import { formaterCharge, formaterDecouplage, libelleMethode } from "@/lib/charge/affichage";
 import { dateLocale } from "@/lib/dates";
 import { libelleSport } from "@/lib/fit/sport";
+import { lireLiaisonActivite } from "@/lib/liaison/lecture.server";
 import { formaterDenivele, formaterDistance, formaterDuree, formaterHeure } from "@/lib/format";
 import { varZone } from "@/lib/theme/palette";
 
@@ -27,6 +29,7 @@ export default async function Activite({ params }: PageProps<"/activites/[id]">)
   const { id } = await params;
   const a = await lireActivite(id);
   if (!a) notFound();
+  const liaison = await lireLiaisonActivite(a);
 
   const lignes = lignesTempsEnZones(a.tempsParZone, a.zonesFc);
   const estimees = a.zonesFc.some((z) => z.estimee);
@@ -64,6 +67,15 @@ export default async function Activite({ params }: PageProps<"/activites/[id]">)
               </div>
             ))}
           </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Séance prévue</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChoixLiaison mode="activite" id={a.id} etat={liaison} />
         </CardContent>
       </Card>
 

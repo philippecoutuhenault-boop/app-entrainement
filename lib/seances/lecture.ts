@@ -58,6 +58,20 @@ export async function lireActivitesCalendrier(debut: string, fin: string): Promi
     });
 }
 
+/** Séances prévues par identifiants (ex. séances liées hors de la période affichée). */
+export async function lireSeancesParIds(ids: readonly string[]): Promise<SeancePrevue[]> {
+  const valides = ids.filter((id) => UUID.test(id));
+  if (valides.length === 0) return [];
+  const supabase = await creerClientServeur();
+  const { data, error } = await supabase
+    .from("planned_workouts")
+    .select(COLONNES_SEANCE)
+    .in("id", valides)
+    .returns<LigneSeancePrevue[]>();
+  if (error) throw new Error(`Lecture des séances prévues impossible : ${error.message}`);
+  return (data ?? []).map(versSeancePrevue);
+}
+
 export async function lireSeancePrevue(id: string): Promise<SeancePrevue | null> {
   if (!UUID.test(id)) return null;
   const supabase = await creerClientServeur();

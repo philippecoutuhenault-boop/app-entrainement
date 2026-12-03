@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChoixLiaison } from "@/components/liaison/choix-liaison";
 import { EditeurSeance } from "@/components/seances/editeur";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { aujourdhui } from "@/lib/dates";
+import { lireLiaisonSeance } from "@/lib/liaison/lecture.server";
 import { lireSeancePrevue, lireZonesSeance } from "@/lib/seances/lecture";
 import { donneesDeSeance } from "@/lib/seances/types";
 
@@ -12,7 +15,7 @@ export default async function SeancePrevue({ params }: PageProps<"/calendrier/se
   const { id } = await params;
   const seance = await lireSeancePrevue(id);
   if (!seance) notFound();
-  const zones = await lireZonesSeance(seance.sport, seance.date);
+  const [zones, liaison] = await Promise.all([lireZonesSeance(seance.sport, seance.date), lireLiaisonSeance(seance)]);
   const retour = `/calendrier?date=${seance.date}`;
 
   return (
@@ -24,6 +27,14 @@ export default async function SeancePrevue({ params }: PageProps<"/calendrier/se
         <h1 className="text-2xl font-semibold tracking-tight">{seance.titre}</h1>
         <p className="text-sm text-muted-foreground">Séance prévue le {seance.date}</p>
       </header>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Activité réalisée</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChoixLiaison mode="seance" id={seance.id} etat={liaison} />
+        </CardContent>
+      </Card>
       <EditeurSeance
         mode="prevue"
         id={seance.id}

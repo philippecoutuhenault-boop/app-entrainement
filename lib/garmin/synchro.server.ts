@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { creerDepotSupabase } from "@/lib/activites/depot-supabase";
 import { ErreurBase } from "@/lib/activites/erreur-base";
 import { mettreAJourCharge } from "@/lib/charge/recalcul.server";
+import { lierApresImport } from "@/lib/liaison/liaison.server";
 import { estCourrielAutorise } from "@/lib/auth/courriel";
 import { lireCourrielAutorise } from "@/lib/env";
 import { CHAMP_SYNCHRO, lireResultatSynchro } from "@/lib/garmin/etat-synchro";
@@ -90,7 +91,9 @@ export async function lancerSynchroGarmin(declencheur: Declencheur): Promise<Res
     declencheur,
   });
 
-  // Charge des nouvelles activités, puis daily_metrics (n'échoue jamais la synchro).
+  // Liaison aux séances prévues, puis charge des nouvelles activités et daily_metrics
+  // (n'échouent jamais la synchro).
+  await lierApresImport(admin, utilisateur.id, "synchro");
   await mettreAJourCharge(admin, utilisateur.id, BUDGET_CHARGE_SYNCHRO_MS, "synchro");
   await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_SYNCHRO, resultat);
   return resultat;

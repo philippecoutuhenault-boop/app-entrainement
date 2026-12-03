@@ -26,6 +26,7 @@ import { nomJour, type Vue } from "@/lib/calendrier/semaines";
 import {
   deplacerCarte,
   prevuesDuJour,
+  prevuesNonLiees,
   realiseesDuJour,
   totauxDesSemaines,
   type CartePrevue,
@@ -45,6 +46,8 @@ export interface ProprietesCalendrier {
   prevues: CartePrevue[];
   realisees: CarteRealisee[];
   modeles: ModeleCarte[];
+  /** Option de Paramètres « Afficher le taux de réalisation » (désactivée par défaut). */
+  afficherTaux: boolean;
   liens: { precedent: string; suivant: string; aujourdhui: string; jour: string; semaine: string; mois: string };
 }
 
@@ -168,7 +171,9 @@ export function Calendrier(p: ProprietesCalendrier) {
     useSensor(KeyboardSensor),
   );
 
+  // Les totaux comptent toutes les séances prévues; les cartes, seulement celles qui ne sont pas liées.
   const totaux = totauxDesSemaines(p.lundis, cartes, p.realisees);
+  const cartesAffichees = prevuesNonLiees(cartes, p.realisees);
   const totauxDe = (lundi: string) => totaux.find((t) => t.lundi === lundi)!;
 
   const signaler = (texte: string, erreur = false) => setMessage({ texte, erreur });
@@ -293,7 +298,7 @@ export function Calendrier(p: ProprietesCalendrier) {
                       <JourGrille
                         key={date}
                         date={date}
-                        prevues={prevuesDuJour(cartes, date)}
+                        prevues={prevuesDuJour(cartesAffichees, date)}
                         realisees={realiseesDuJour(p.realisees, date)}
                         aujourdhui={p.aujourdhui}
                         attenue={p.moisCourant !== null && !date.startsWith(p.moisCourant)}
@@ -301,7 +306,7 @@ export function Calendrier(p: ProprietesCalendrier) {
                       />
                     ))}
                     <div className="flex flex-col justify-between gap-3 bg-muted/30 p-2">
-                      <TotauxSemaineCalendrier totaux={totauxDe(lundi)} />
+                      <TotauxSemaineCalendrier totaux={totauxDe(lundi)} afficherTaux={p.afficherTaux} />
                       <BoutonsCopie lundi={lundi} copiee={copiee} onCopier={() => copier(lundi)} onColler={() => coller(lundi)} occupe={occupe} />
                     </div>
                   </div>
@@ -334,7 +339,7 @@ export function Calendrier(p: ProprietesCalendrier) {
             <section key={lundi} className="flex flex-col gap-2" aria-label={`Semaine du ${lundi}`}>
               <ol className="flex flex-col gap-2">
                 {jours.map((date) => {
-                  const prevues = prevuesDuJour(cartes, date);
+                  const prevues = prevuesDuJour(cartesAffichees, date);
                   const realisees = realiseesDuJour(p.realisees, date);
                   const estAujourdhui = date === p.aujourdhui;
                   return (
@@ -370,7 +375,7 @@ export function Calendrier(p: ProprietesCalendrier) {
               </ol>
               {p.vue !== "jour" && (
                 <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 [&_.text-xs]:text-sm">
-                  <TotauxSemaineCalendrier totaux={totauxDe(lundi)} compact />
+                  <TotauxSemaineCalendrier totaux={totauxDe(lundi)} compact afficherTaux={p.afficherTaux} />
                   <BoutonsCopie lundi={lundi} copiee={copiee} onCopier={() => copier(lundi)} onColler={() => coller(lundi)} occupe={occupe} />
                 </div>
               )}

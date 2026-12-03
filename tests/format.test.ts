@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formaterDenivele, formaterDistance, formaterDuree, formaterHeure } from "@/lib/format";
+import { formaterDenivele, formaterDistance, formaterDuree, formaterDureeHeures, formaterHeure } from "@/lib/format";
 
 describe("format", () => {
   it("durée h:mm:ss", () => {
@@ -11,6 +11,12 @@ describe("format", () => {
   it("distance en km, virgule décimale", () => {
     expect(formaterDistance(9355.07)).toBe("9,36 km");
     expect(formaterDistance(null)).toBe("—");
+  });
+
+  it("durée en heures et minutes (« 1 h 00 »)", () => {
+    expect(formaterDureeHeures(3600)).toBe("1 h 00");
+    expect(formaterDureeHeures(2700)).toBe("0 h 45");
+    expect(formaterDureeHeures(5429)).toBe("1 h 30");
   });
 
   it("dénivelé en m", () => {

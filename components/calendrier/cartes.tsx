@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { PastilleType } from "@/components/theme/pastille-type";
 import { texteChargePrevue, texteChargeRealisee } from "@/lib/charge/affichage";
 import { libelleSport } from "@/lib/fit/sport";
-import { dPlus, hm, kmCourt, type CartePrevue, type CarteRealisee } from "@/lib/calendrier/vue";
+import { dPlus, hm, kmCourt, textePrevu, type CartePrevue, type CarteRealisee } from "@/lib/calendrier/vue";
 import { varSport } from "@/lib/theme/palette";
 
 function Mesures({ dureeS, distanceM, deniveleM }: { dureeS: number | null; distanceM: number | null; deniveleM: number | null }) {
@@ -82,11 +82,15 @@ export function CartePrevueGlissable({ carte }: { carte: CartePrevue }) {
   );
 }
 
-/** Activité réalisée : carte pleine (teinte du sport). Un clic ouvre son détail (temps en zones). */
+/**
+ * Activité réalisée : carte pleine (teinte du sport). Un clic ouvre son détail
+ * (temps en zones), ou la comparaison prévu / réalisé si elle est liée à une
+ * séance prévue : une seule carte, avec la mention neutre « prévu : … ».
+ */
 export function CarteRealiseeCalendrier({ carte }: { carte: CarteRealisee }) {
   return (
     <Link
-      href={`/activites/${carte.id}`}
+      href={carte.prevu ? `/calendrier/comparaison/${carte.id}` : `/activites/${carte.id}`}
       className="block rounded-md border-[1.5px] px-2 py-1.5 text-foreground hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:hover:brightness-110"
       style={{
         borderColor: varSport(carte.sport),
@@ -110,6 +114,11 @@ export function CarteRealiseeCalendrier({ carte }: { carte: CarteRealisee }) {
               : "Charge réalisée"
         }
       />
+      {carte.prevu && (
+        <span className="block text-xs tabular-nums opacity-80" title="Durée et charge de la séance prévue liée">
+          {textePrevu(carte.prevu)}
+        </span>
+      )}
     </Link>
   );
 }
