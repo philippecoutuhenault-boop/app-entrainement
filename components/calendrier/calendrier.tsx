@@ -26,6 +26,7 @@ import { nomJour, type Vue } from "@/lib/calendrier/semaines";
 import {
   deplacerCarte,
   prevuesDuJour,
+  prevuesNonLiees,
   realiseesDuJour,
   totauxDesSemaines,
   type CartePrevue,
@@ -168,7 +169,9 @@ export function Calendrier(p: ProprietesCalendrier) {
     useSensor(KeyboardSensor),
   );
 
+  // Les totaux comptent toutes les séances prévues; les cartes, seulement celles qui ne sont pas liées.
   const totaux = totauxDesSemaines(p.lundis, cartes, p.realisees);
+  const cartesAffichees = prevuesNonLiees(cartes, p.realisees);
   const totauxDe = (lundi: string) => totaux.find((t) => t.lundi === lundi)!;
 
   const signaler = (texte: string, erreur = false) => setMessage({ texte, erreur });
@@ -293,7 +296,7 @@ export function Calendrier(p: ProprietesCalendrier) {
                       <JourGrille
                         key={date}
                         date={date}
-                        prevues={prevuesDuJour(cartes, date)}
+                        prevues={prevuesDuJour(cartesAffichees, date)}
                         realisees={realiseesDuJour(p.realisees, date)}
                         aujourdhui={p.aujourdhui}
                         attenue={p.moisCourant !== null && !date.startsWith(p.moisCourant)}
@@ -334,7 +337,7 @@ export function Calendrier(p: ProprietesCalendrier) {
             <section key={lundi} className="flex flex-col gap-2" aria-label={`Semaine du ${lundi}`}>
               <ol className="flex flex-col gap-2">
                 {jours.map((date) => {
-                  const prevues = prevuesDuJour(cartes, date);
+                  const prevues = prevuesDuJour(cartesAffichees, date);
                   const realisees = realiseesDuJour(p.realisees, date);
                   const estAujourdhui = date === p.aujourdhui;
                   return (

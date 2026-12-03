@@ -5,8 +5,11 @@ import {
   hm,
   kmCourt,
   lundisDe,
+  prevuDe,
   prevuesDuJour,
+  prevuesNonLiees,
   realiseesDuJour,
+  textePrevu,
   totauxDesSemaines,
   versCarteRealisee,
   type CartePrevue,
@@ -40,6 +43,7 @@ describe("cartes du calendrier", () => {
       deniveleM: null,
       charge: 64.2,
       methodeCharge: "allure",
+      seanceId: null,
     });
     expect(r).toMatchObject({ jour: "2026-12-06", heure: "23 h 30", charge: 64.2, methodeCharge: "allure" });
     expect(realiseesDuJour([r], "2026-12-06")).toHaveLength(1);
@@ -70,6 +74,7 @@ describe("cartes du calendrier", () => {
       deniveleM: 200,
       charge: null,
       methodeCharge: "inconnue",
+      seanceId: null,
     });
     const [s1, s2] = totauxDesSemaines(["2026-11-30", "2026-12-07"], prevues, [realisee]);
     expect(s1!.prevu.total.nb).toBe(1);
@@ -90,6 +95,7 @@ describe("cartes du calendrier", () => {
       dureeS: 3600,
       distanceM: 10000,
       deniveleM: null,
+      seanceId: null,
     };
     const realisees = [
       versCarteRealisee({ ...base, id: "x", debut: new Date("2026-12-08T12:00:00Z"), charge: 70, methodeCharge: "fc" }),
@@ -98,6 +104,42 @@ describe("cartes du calendrier", () => {
     const [s] = totauxDesSemaines(["2026-12-07"], prevues, realisees);
     expect(s!.prevu.total).toMatchObject({ charge: 118.3, chargesIncompletes: 1 });
     expect(s!.realise.total).toMatchObject({ charge: 70, chargesIncompletes: 1 });
+  });
+
+  it("séance réalisée et liée : une seule carte, avec la mention « prévu », et la séance reste dans les totaux", () => {
+    const seance = { ...carte("s", "2026-12-08", 0), dureeS: 3600, charge: 55 };
+    const autre = carte("libre", "2026-12-08", 1);
+    const realisee = versCarteRealisee(
+      {
+        id: "r",
+        debut: new Date("2026-12-08T12:00:00Z"),
+        sport: "course",
+        sousSport: null,
+        type: null,
+        dureeS: 3500,
+        distanceM: 10000,
+        deniveleM: null,
+        charge: 60,
+        methodeCharge: "allure",
+        seanceId: "s",
+      },
+      prevuDe(seance),
+    );
+    expect(realisee.prevu).toEqual({ seanceId: "s", dureeS: 3600, charge: 55, chargePartielle: false });
+    expect(textePrevu(realisee.prevu!)).toBe("prévu : 1 h 00 · 55");
+    // La séance liée n'a plus sa carte; la séance libre reste telle quelle.
+    expect(prevuesNonLiees([seance, autre], [realisee]).map((c) => c.id)).toEqual(["libre"]);
+    // Totaux : prévu et réalisé comptent toujours la séance liée.
+    const [t] = totauxDesSemaines(["2026-12-07"], [seance, autre], [realisee]);
+    expect(t!.prevu.total.nb).toBe(2);
+    expect(t!.realise.total.nb).toBe(1);
+  });
+
+  it("mention « prévu » : charge partielle, inconnue ou durée absente", () => {
+    expect(textePrevu({ seanceId: "s", dureeS: 5400, charge: 48.6, chargePartielle: true })).toBe("prévu : 1 h 30 · ≥ 49");
+    expect(textePrevu({ seanceId: "s", dureeS: 2700, charge: null, chargePartielle: false })).toBe("prévu : 0 h 45");
+    expect(textePrevu({ seanceId: "s", dureeS: null, charge: null, chargePartielle: false })).toBe("prévu : —");
+    expect(prevuDe(undefined)).toBeNull();
   });
 
   it("lundis d'une période", () => {

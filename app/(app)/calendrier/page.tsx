@@ -4,8 +4,8 @@ import { lireDonneesCharge } from "@/lib/charge/lecture.server";
 import { estimerChargeSeance } from "@/lib/charge/seances";
 import { aujourdhui, ajouterJours } from "@/lib/dates";
 import { lireParametresCalendrier, naviguer, nomJour, nomMois, periodeVue, type Vue } from "@/lib/calendrier/semaines";
-import { lundisDe, versCartePrevue, versCarteRealisee } from "@/lib/calendrier/vue";
-import { lireActivitesCalendrier, lireModeles, lireSeancesPrevues } from "@/lib/seances/lecture";
+import { lundisDe, prevuDe, versCartePrevue, versCarteRealisee } from "@/lib/calendrier/vue";
+import { lireActivitesCalendrier, lireModeles, lireSeancesParIds, lireSeancesPrevues } from "@/lib/seances/lecture";
 
 export const metadata: Metadata = { title: "Calendrier · App d'entraînement" };
 
@@ -23,6 +23,14 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
     lireDonneesCharge(),
   ]);
 
+  const cartesPrevues = prevues.map((s) => versCartePrevue(s, estimerChargeSeance(s, donneesCharge)));
+  // Séances liées à une activité affichée mais prévues hors de la période (déplacées depuis).
+  const manquantes = [
+    ...new Set(activites.flatMap((a) => (a.seanceId && !cartesPrevues.some((c) => c.id === a.seanceId) ? [a.seanceId] : []))),
+  ];
+  const ailleurs = (await lireSeancesParIds(manquantes)).map((s) => versCartePrevue(s, estimerChargeSeance(s, donneesCharge)));
+  const parId = new Map([...cartesPrevues, ...ailleurs].map((c) => [c.id, c]));
+
   const jours: string[] = [];
   for (let j = debut; j <= fin; j = ajouterJours(j, 1)) jours.push(j);
   const titre =
@@ -37,8 +45,8 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
         moisCourant={vue === "mois" ? date.slice(0, 7) : null}
         lundis={lundisDe(debut, fin)}
         jours={jours}
-        prevues={prevues.map((s) => versCartePrevue(s, estimerChargeSeance(s, donneesCharge)))}
-        realisees={activites.map(versCarteRealisee)}
+        prevues={cartesPrevues}
+        realisees={activites.map((a) => versCarteRealisee(a, a.seanceId ? prevuDe(parId.get(a.seanceId)) : null))}
         modeles={modeles.map((m) => ({
           id: m.id,
           nom: m.nom,
@@ -59,7 +67,8 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
         }}
       />
       <p className="text-xs text-muted-foreground">
-        Prévu : carte claire avec contour · Réalisé : carte pleine. Couleur de la carte = sport; pastille = type de
+        Prévu : carte claire avec contour · Réalisé : carte pleine; une séance réalisée et liée à sa séance prévue
+        n&apos;a qu&apos;une carte, avec la mention « prévu : durée · charge ». Couleur de la carte = sport; pastille = type de
         séance. Totaux du lundi au dimanche (h:mm, km, D+, charge). Charge : unité TSS (1 h au seuil = 100), estimée pour
         le prévu; « ? » = inconnue, « ≥ » = une partie des séances n&apos;a pas de charge connue.
       </p>
