@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PastilleZone } from "@/components/theme/pastille-zone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { lignesTempsEnZones } from "@/lib/activites/affichage";
@@ -8,6 +9,7 @@ import { lireActivite } from "@/lib/activites/lecture";
 import { dateLocale } from "@/lib/dates";
 import { libelleSport } from "@/lib/fit/sport";
 import { formaterDenivele, formaterDistance, formaterDuree, formaterHeure } from "@/lib/format";
+import { varZone } from "@/lib/theme/palette";
 
 export const metadata: Metadata = { title: "Activité · App d'entraînement" };
 
@@ -90,15 +92,17 @@ export default async function Activite({ params }: PageProps<"/activites/[id]">)
               <tbody>
                 {lignes.map((l) => (
                   <tr key={l.numero}>
-                    <td className="py-1 font-medium">Z{l.numero}</td>
+                    <td className="py-1 font-medium">
+                      <PastilleZone zone={l.numero} />
+                    </td>
                     <td className="py-1 tabular-nums">{l.bornes}</td>
                     <td className="py-1 text-right tabular-nums">{formaterDuree(l.secondes)}</td>
                     <td className="py-1 pl-3">
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 rounded-full bg-muted">
                           <div
-                            className="h-2 rounded-full bg-primary"
-                            style={{ width: `${l.pourcent}%` }}
+                            className="h-2 rounded-full"
+                            style={{ width: `${l.pourcent}%`, background: varZone(l.numero) }}
                           />
                         </div>
                         <span className="w-12 text-right text-xs tabular-nums text-muted-foreground">

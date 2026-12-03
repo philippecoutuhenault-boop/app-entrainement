@@ -49,12 +49,23 @@
 }
 
 :root {
-  /* Zones FC : rampe ordinale d'une seule teinte (validée : clair sur blanc, sombre sur #191919 et #262626). */
-  --zone-1: #84b9f3;
-  --zone-2: #519ced;
-  --zone-3: #257de0;
-  --zone-4: #1b64be;
-  --zone-5: #0e3d7e;
+  /* Thème partagé (docs/SPEC.md, « Affichage et couleurs ») : mêmes valeurs que
+     lib/theme/palette.ts (vérifié par tests/theme/palette.test.ts).
+     Zones FC, allure et puissance : Z1 gris, Z2 bleu, Z3 vert, Z4 orange, Z5 rouge. */
+  --zone-1: #7d848b;
+  --zone-2: #2f74d0;
+  --zone-3: #2e8540;
+  --zone-4: #c75a0a;
+  --zone-5: #d1293d;
+  /* Sports (cartes) : couleurs par défaut, modifiables dans Paramètres. */
+  --sport-course: #7c4dce;
+  --sport-trail: #8a5a2b;
+  --sport-velo: #9a7400;
+  --sport-natation: #0e8580;
+  --sport-musculation: #c93a78;
+  --sport-autre: #4b5563;
+  /* Pastille du type « Course (compétition) ». */
+  --type-competition: #171717;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -91,11 +102,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --zone-1: #1757ac;
-    --zone-2: #257de0;
-    --zone-3: #519ced;
-    --zone-4: #84b9f3;
-    --zone-5: #b6d5f8;
+    --zone-1: #9aa1a8;
+    --zone-2: #5a9cf0;
+    --zone-3: #4cb563;
+    --zone-4: #f08a3c;
+    --zone-5: #f0596b;
+    --sport-course: #a585f0;
+    --sport-trail: #c4915f;
+    --sport-velo: #d9b23a;
+    --sport-natation: #2fc2bb;
+    --sport-musculation: #ef7aaa;
+    --sport-autre: #8c96a3;
+    --type-competition: #f5f5f5;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);

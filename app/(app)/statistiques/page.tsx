@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PastilleZone } from "@/components/theme/pastille-zone";
 import Link from "next/link";
 import { cn } from "cn";
 import { HistogrammeZones, type PointZones } from "@/components/statistiques/histogramme-zones";
@@ -166,9 +167,7 @@ export default async function Statistiques({ searchParams }: PageProps<"/statist
                 <th scope="col" className="px-3 py-2 text-right font-medium">D+</th>
                 {NUMEROS_ZONE.map((n) => (
                   <th key={n} scope="col" className="px-3 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      <span aria-hidden className="size-2.5 rounded-sm" style={{ background: `var(--zone-${n})` }} />Z{n}
-                    </span>
+                    <PastilleZone zone={n} />
                   </th>
                 ))}
               </tr>

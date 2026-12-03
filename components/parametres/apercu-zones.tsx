@@ -1,6 +1,7 @@
 "use client";
 
 import { TITRES_ZONES } from "@/components/parametres/tableau-zones";
+import { PastilleZone } from "@/components/theme/pastille-zone";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { libelleMinKm, libellePourcentFtp } from "@/lib/metrics/libelles-zones";
@@ -72,7 +73,9 @@ export function ApercuZones({
         <tbody>
           {zones.map((z) => (
             <tr key={z.numero} className="border-t">
-              <td className="py-1.5 font-medium">Z{z.numero}</td>
+              <td className="py-1.5 font-medium">
+                <PastilleZone zone={z.numero} />
+              </td>
               <td className="py-1.5 pr-2">{champ(z, "min")}</td>
               <td className="py-1.5 pr-2">{champ(z, "max")}</td>
               {complement && <td className={type === "puissance" ? "py-1.5 text-xs whitespace-nowrap" : "py-1.5 text-xs"}>{complement.valeur(z)}</td>}

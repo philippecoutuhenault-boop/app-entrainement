@@ -20,9 +20,9 @@ const heuresMinutes = (h: number) => {
 };
 
 /**
- * Temps par zone FC, par semaine, en barres empilées (Z1 en bas). Rampe d'une
- * seule teinte (--zone-1 à --zone-5, app/globals.css), 2 px de surface entre
- * les segments. Les valeurs exactes sont dans le tableau de la page.
+ * Temps par zone FC, par semaine, en barres empilées (Z1 en bas). Couleurs des
+ * zones du thème partagé (--zone-1 à --zone-5, app/globals.css), 2 px de surface
+ * entre les segments. Les valeurs exactes sont dans le tableau de la page.
  */
 export function HistogrammeZones({ donnees }: { donnees: PointZones[] }) {
   return (
