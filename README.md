@@ -45,7 +45,7 @@ En local : `.env.local` (ignoré par Git). En ligne : variables d'environnement 
 
 ## Base de données
 
-- Migrations : `supabase/migrations/` (une par table, plus la fonction `ajouter_seuil`), jamais de modification manuelle du schéma. Phase 1 : `thresholds`, `zones`, `races`, `activities`, `activity_streams`, `wellness_daily`.
+- Migrations : `supabase/migrations/` (une par table, plus la fonction `ajouter_seuil`), jamais de modification manuelle du schéma. Phase 1 : `thresholds`, `zones`, `races`, `activities`, `activity_streams`, `wellness_daily`. Étape 2a : `workout_templates`, `planned_workouts`.
 - Chaque table a une colonne `user_id` et la sécurité au niveau des lignes (RLS) : un utilisateur connecté ne voit et ne modifie que ses lignes; un visiteur non connecté n'a aucun accès.
 - Données initiales : `supabase/seed.sql` (seuils et zones du test lactate d'avril 2026, zones vélo estimées, FTP, calendrier de courses). Le script prend l'unique utilisateur de `auth.users` : créer le compte dans Supabase Auth avant de l'exécuter. Il peut être rejoué sans doublons.
 - Unités des zones : FC en bpm, allure en km/h (affichée en min/km), puissance en W. Une valeur est dans la zone n si elle est ≥ min(n) et < min(n + 1).
@@ -61,7 +61,7 @@ Le test crée une base jetable, imite le minimum de Supabase (`tests/db/supabase
 
 Appliquer sur Supabase : `npm run db:bundle`, puis coller `supabase/supabase-complet.sql` dans l'éditeur SQL de Supabase (une seule transaction).
 
-Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`), puis `supabase/migrations/20261202000100_synchro_garmin.sql` (1e : fonctions d'import avec utilisateur explicite pour la synchro sans session), puis `supabase/migrations/20261203000100_sports_garmin.sql` (sous-sports tapis et virtuel, nom d'origine du sport Garmin ; à coller **avant** de déployer le code correspondant).
+Base déjà installée (1b) : coller seulement les nouvelles migrations dans l'éditeur SQL, par exemple `supabase/migrations/20261128000800_ajouter_seuil.sql` (1c), puis `supabase/migrations/20261201000100_import_fit.sql` (1d : colonnes d'activité, doublons, bucket Storage `fichiers-fit`), puis `supabase/migrations/20261202000100_synchro_garmin.sql` (1e : fonctions d'import avec utilisateur explicite pour la synchro sans session), puis `supabase/migrations/20261203000100_sports_garmin.sql` (sous-sports tapis et virtuel, nom d'origine du sport Garmin ; à coller **avant** de déployer le code correspondant), puis `supabase/migrations/20261204000100_planification.sql` (2a : tables `workout_templates` et `planned_workouts`, colonne `type` des activités ; à coller **avant** de déployer le code de 2a).
 
 ## Paramètres : seuils et zones
 
@@ -131,3 +131,13 @@ Réglages Supabase (Authentication) :
 - Page `/statistiques` : heures, km, D+ et temps par zone FC par semaine (12 dernières), mois (12 derniers) ou année, par sport ou au total, avec une ligne Total. Histogramme empilé du temps par zone sur les 12 dernières semaines (Recharts). Calculs purs dans `lib/metrics/statistiques.ts`. Semaines du lundi au dimanche, à l'heure de Toronto.
 - Export CSV (Paramètres → « Exporter mes données ») : `/api/export/<table>` pour `activities`, `wellness_daily`, `thresholds`, `zones`, `races`. UTF-8 avec BOM, sans la colonne `user_id`, lu à travers la RLS.
 - Accueil : totaux de la semaine en cours par sport, comptes à rebours des courses en semaines, état de la dernière synchro Garmin (et de l'import de l'historique s'il est en cours).
+
+## Planification : calendrier, séances types, éditeur (2a)
+
+- **Thème partagé** : couleurs des zones (Z1 gris, Z2 bleu, Z3 vert, Z4 orange, Z5 rouge), des sports et des types de séance dans `app/globals.css` (`--zone-*`, `--sport-*`, `--type-competition`), mêmes valeurs dans `lib/theme/palette.ts`. Un test vérifie que les deux fichiers concordent et que chaque couleur garde un contraste d'au moins 3:1 en mode clair et sombre. Le numéro de zone et le nom du type sont toujours écrits.
+- **Couleurs des sports** : Paramètres → « Couleurs des sports » (mode clair et sombre), enregistrées dans les métadonnées du compte (`couleurs_sports`), sans migration. Avertissement si une couleur devient peu lisible.
+- **Tables** (`20261204000100_planification.sql`) : `workout_templates` (bibliothèque) et `planned_workouts` (séances au calendrier), avec sport, sous-sport, type, structure JSON, durée, distance et D+ prévus, notes; `activities.type` (vide par défaut, modifiable dans le détail d'une activité); clés composites (aucun lien vers les lignes d'un autre compte); supprimer un modèle garde les séances prévues.
+- **Calendrier** `/calendrier?vue=semaine|mois|jour&date=AAAA-MM-JJ` : semaines du lundi au dimanche; prévu = carte claire avec contour, réalisé = carte pleine, couleur du sport, pastille du type; aucune couleur de conformité. Colonne de totaux par semaine (h:mm, km, D+, prévu et réalisé, par sport et au total). Glisser-déposer (dnd-kit) d'une séance vers un autre jour, ou d'une séance type du panneau latéral vers un jour. « Copier la semaine » puis « Coller ici » ajoute les copies sans rien remplacer. Sur téléphone : liste verticale par jour (vues jour et semaine); une séance se déplace en changeant sa date dans l'éditeur.
+- **Éditeur** (`/calendrier/seance/…`, `/seances-types/…`) : étapes échauffement / effort / récupération / retour au calme, blocs répétés, durée ou distance, cible en zone ou plage précise (FC en bpm, allure en min/km, puissance en W). Profil en barres (hauteur = intensité, couleur = zone). Durée, distance et temps par zone estimés avec `getZonesAt` (`lib/metrics/seance-estimee.ts`) : la vitesse vient de la zone d'allure (une cible FC ou puissance en course prend la zone d'allure du même numéro); sans vitesse connue (vélo, natation, étape sans cible), la valeur reste inconnue et est marquée « ≥ ». Séance simple sans étapes permise.
+- **Séances types** `/seances-types` : liste par étiquette, modifier, dupliquer, supprimer; « Enregistrer comme modèle » dans l'éditeur.
+- Rien n'est généré : chaque séance est créée par Philippe. La charge prévue arrive à l'étape 3a.
