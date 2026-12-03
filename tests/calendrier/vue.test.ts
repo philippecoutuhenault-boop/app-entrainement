@@ -23,6 +23,8 @@ const carte = (id: string, date: string, ordre: number): CartePrevue => ({
   dureeS: 3600,
   distanceM: 10000,
   deniveleM: 100,
+  charge: 60,
+  chargePartielle: false,
 });
 
 describe("cartes du calendrier", () => {
@@ -36,8 +38,10 @@ describe("cartes du calendrier", () => {
       dureeS: 3600,
       distanceM: 12000,
       deniveleM: null,
+      charge: 64.2,
+      methodeCharge: "allure",
     });
-    expect(r).toMatchObject({ jour: "2026-12-06", heure: "23 h 30" });
+    expect(r).toMatchObject({ jour: "2026-12-06", heure: "23 h 30", charge: 64.2, methodeCharge: "allure" });
     expect(realiseesDuJour([r], "2026-12-06")).toHaveLength(1);
     expect(realiseesDuJour([r], "2026-12-07")).toHaveLength(0);
   });
@@ -64,12 +68,36 @@ describe("cartes du calendrier", () => {
       dureeS: 1800,
       distanceM: 5000,
       deniveleM: 200,
+      charge: null,
+      methodeCharge: "inconnue",
     });
     const [s1, s2] = totauxDesSemaines(["2026-11-30", "2026-12-07"], prevues, [realisee]);
     expect(s1!.prevu.total.nb).toBe(1);
-    expect(s1!.realise.parSport).toEqual([{ sport: "trail", volume: { nb: 1, dureeS: 1800, distanceM: 5000, deniveleM: 200 } }]);
+    expect(s1!.realise.parSport).toEqual([
+      { sport: "trail", volume: { nb: 1, dureeS: 1800, distanceM: 5000, deniveleM: 200, charge: 0, chargesIncompletes: 1 } },
+    ]);
+    expect(s1!.prevu.total).toMatchObject({ charge: 60, chargesIncompletes: 0 });
     expect(s2!.prevu.total.nb).toBe(1);
     expect(s2!.realise.total.nb).toBe(0);
+  });
+
+  it("charge des totaux : prévue partielle et réalisée pas encore calculée comptées à part", () => {
+    const prevues = [{ ...carte("a", "2026-12-08", 0), charge: 58.3, chargePartielle: true }, carte("b", "2026-12-09", 0)];
+    const base = {
+      sport: "course" as const,
+      sousSport: null,
+      type: null,
+      dureeS: 3600,
+      distanceM: 10000,
+      deniveleM: null,
+    };
+    const realisees = [
+      versCarteRealisee({ ...base, id: "x", debut: new Date("2026-12-08T12:00:00Z"), charge: 70, methodeCharge: "fc" }),
+      versCarteRealisee({ ...base, id: "y", debut: new Date("2026-12-09T12:00:00Z"), charge: 50, methodeCharge: null }),
+    ];
+    const [s] = totauxDesSemaines(["2026-12-07"], prevues, realisees);
+    expect(s!.prevu.total).toMatchObject({ charge: 118.3, chargesIncompletes: 1 });
+    expect(s!.realise.total).toMatchObject({ charge: 70, chargesIncompletes: 1 });
   });
 
   it("lundis d'une période", () => {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useDraggable } from "@dnd-kit/core";
 import { cn } from "cn";
 import { PastilleType } from "@/components/theme/pastille-type";
+import { texteChargePrevue, texteChargeRealisee } from "@/lib/charge/affichage";
 import { libelleSport } from "@/lib/fit/sport";
 import { dPlus, hm, kmCourt, type CartePrevue, type CarteRealisee } from "@/lib/calendrier/vue";
 import { varSport } from "@/lib/theme/palette";
@@ -12,6 +13,15 @@ function Mesures({ dureeS, distanceM, deniveleM }: { dureeS: number | null; dist
   const parties = [dureeS ? hm(dureeS) : null, distanceM ? kmCourt(distanceM) : null, dPlus(deniveleM) || null].filter(Boolean);
   if (parties.length === 0) return null;
   return <span className="block text-xs tabular-nums opacity-90">{parties.join(" · ")}</span>;
+}
+
+/** Charge de la carte (unité TSS); le texte « charge » est écrit, la couleur ne porte rien. */
+function Charge({ texte, titre }: { texte: string; titre: string }) {
+  return (
+    <span className="block text-xs tabular-nums opacity-90" title={titre}>
+      Charge {texte}
+    </span>
+  );
 }
 
 /** Contenu d'une séance prévue : carte claire avec contour à la couleur du sport. */
@@ -24,6 +34,16 @@ export function CartePrevueContenu({ carte, lien = true }: { carte: CartePrevue;
         <PastilleType type={carte.type} compact className="mt-0.5" />
       </span>
       <Mesures dureeS={carte.dureeS} distanceM={carte.distanceM} deniveleM={carte.deniveleM} />
+      <Charge
+        texte={texteChargePrevue({ charge: carte.charge, partielle: carte.chargePartielle })}
+        titre={
+          carte.charge === null
+            ? "Charge prévue inconnue : aucune cible utilisable"
+            : carte.chargePartielle
+              ? "Charge prévue minimale : des étapes sans cible ne sont pas comptées"
+              : "Charge prévue (estimée)"
+        }
+      />
     </>
   );
   const classes =
@@ -80,6 +100,16 @@ export function CarteRealiseeCalendrier({ carte }: { carte: CarteRealisee }) {
       </span>
       <span className="block text-xs opacity-80">{carte.heure}</span>
       <Mesures dureeS={carte.dureeS} distanceM={carte.distanceM} deniveleM={carte.deniveleM} />
+      <Charge
+        texte={texteChargeRealisee({ charge: carte.charge, methode: carte.methodeCharge })}
+        titre={
+          carte.methodeCharge === null
+            ? "Charge pas encore calculée"
+            : carte.methodeCharge === "inconnue"
+              ? "Charge inconnue : ni FC ni RPE"
+              : "Charge réalisée"
+        }
+      />
     </Link>
   );
 }
