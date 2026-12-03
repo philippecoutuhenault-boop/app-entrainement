@@ -18,6 +18,7 @@ import { coursesAVenir, type CourseAVenir } from "@/lib/courses/compte-a-rebours
 import { ajouterJours, aujourdhui } from "@/lib/dates";
 import { dateExpirationDesMetadonnees, etatExpiration, type EtatExpiration } from "@/lib/garmin/expiration";
 import { lireResultatSynchro } from "@/lib/garmin/etat-synchro";
+import { lireEtatImport, STATUTS_A_REPRENDRE, type EtatImport } from "@/lib/garmin/import-historique";
 import type { ResultatSynchro } from "@/lib/garmin/synchro";
 import { projeterForme, type FormeReelle, type SeanceProjetee } from "@/lib/metrics/charge/projection";
 import type { TempsParZone } from "@/lib/metrics/temps-en-zones";
@@ -296,7 +297,11 @@ export interface BlocCoursesSynchro {
   courses: CourseAVenir[];
   synchro: ResultatSynchro | null;
   cle: EtatExpiration;
+  /** Import de l'historique Garmin en cours ou en pause, sinon null. */
+  importEnCours: EtatImport | null;
 }
+
+const importActif = (e: EtatImport | null) => (e && STATUTS_A_REPRENDRE.includes(e.statut) ? e : null);
 
 /** 7. Comptes à rebours et état de la dernière synchro Garmin. */
 export async function chargerCoursesSynchro(): Promise<BlocCoursesSynchro> {
@@ -306,5 +311,6 @@ export async function chargerCoursesSynchro(): Promise<BlocCoursesSynchro> {
     courses: coursesAVenir(courses, jour),
     synchro: lireResultatSynchro(utilisateur?.app_metadata),
     cle: etatExpiration(dateExpirationDesMetadonnees(utilisateur?.user_metadata), jour),
+    importEnCours: importActif(lireEtatImport(utilisateur?.app_metadata)),
   };
 }
