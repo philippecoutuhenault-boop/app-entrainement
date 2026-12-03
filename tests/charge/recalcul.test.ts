@@ -144,6 +144,21 @@ describe("Recalcul avec un dépôt en mémoire", () => {
     expect((await traiterChargesEnAttente(m.depot, { budgetMs: 1000, reconstruire: true })).lignesQuotidiennes).toBe(0);
   });
 
+  it("synchro sans nouvelle activité : daily_metrics prolongée jusqu'à aujourd'hui (repos = 0)", async () => {
+    const m = depotMemoire([activite({ id: "1", debut: new Date("2026-11-30T12:00:00Z") })]);
+    await traiterChargesEnAttente(m.depot, { budgetMs: 10_000 }); // calcule l'activité
+    const bilan = await traiterChargesEnAttente(m.depot, {
+      budgetMs: 10_000,
+      reconstruire: true,
+      maintenant: new Date("2026-12-03T11:00:00Z"),
+    });
+    expect(bilan.traitees).toBe(0);
+    const total = m.lignes().filter((l) => l.sport === "total");
+    expect(total.map((l) => l.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]);
+    expect(total.slice(1).map((l) => l.charge)).toEqual([0, 0, 0]);
+    expect(total[3]!.atl).toBeLessThan(total[1]!.atl);
+  });
+
   it("daily_metrics va jusqu'à aujourd'hui", () => {
     const l = lignesDailyMetrics([{ debut: new Date("2026-11-30T12:00:00Z"), sport: "course", charge: 50, methode: "allure" }], new Date("2026-12-02T12:00:00Z"));
     expect(l.filter((x) => x.sport === "total").map((x) => x.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02"]);

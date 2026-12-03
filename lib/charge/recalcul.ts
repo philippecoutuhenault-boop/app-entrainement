@@ -116,6 +116,8 @@ export interface OptionsRecalcul {
   reconstruire?: boolean;
   tailleLot?: number;
   horloge?: () => number;
+  /** Instant de référence de « aujourd'hui » (tests). */
+  maintenant?: Date;
 }
 
 export interface BilanRecalcul {
@@ -126,7 +128,9 @@ export interface BilanRecalcul {
 
 /**
  * Calcule les activités en attente dans le budget, puis reconstruit
- * daily_metrics si au moins une activité a changé (ou si demandé).
+ * daily_metrics si au moins une activité a changé (ou si demandé : la synchro
+ * le demande toujours, pour prolonger daily_metrics jusqu'à aujourd'hui avec
+ * une charge de 0 les jours de repos).
  */
 export async function traiterChargesEnAttente(depot: DepotCharge, options: OptionsRecalcul): Promise<BilanRecalcul> {
   const horloge = options.horloge ?? Date.now;
@@ -148,7 +152,7 @@ export async function traiterChargesEnAttente(depot: DepotCharge, options: Optio
   }
 
   const lignesQuotidiennes =
-    traitees > 0 || options.reconstruire ? await reconstruireDailyMetrics(depot, new Date()) : null;
+    traitees > 0 || options.reconstruire ? await reconstruireDailyMetrics(depot, options.maintenant ?? new Date()) : null;
   return { traitees, restantes: await depot.compterACalculer(), lignesQuotidiennes };
 }
 
