@@ -5,7 +5,7 @@ import {
   libelleDateCourse,
   semainesAvant,
 } from "@/lib/courses/compte-a-rebours";
-import { semaineEnCours } from "@/lib/statistiques/semaine";
+import { totauxSemaine } from "@/lib/calendrier/totaux";
 
 describe("comptes à rebours", () => {
   it("en semaines entières", () => {
@@ -27,37 +27,42 @@ describe("comptes à rebours", () => {
   });
 });
 
-describe("semaine en cours", () => {
-  const a = (iso: string, sport: "course" | "velo_route", dureeS: number) => ({
+describe("Étape TB : totaux de la semaine du lundi au dimanche (Toronto)", () => {
+  const a = (iso: string, sport: "course" | "velo_route", dureeS: number, charge: number | null = 50) => ({
     debut: new Date(iso),
     sport,
     dureeS,
     distanceM: 1000,
     deniveleM: 10,
-    tempsParZone: null,
+    charge,
   });
 
-  it("du lundi au dimanche, par sport et au total", () => {
-    const s = semaineEnCours(
-      [
-        a("2026-11-30T12:00:00Z", "course", 3600),
-        a("2026-12-01T12:00:00Z", "velo_route", 7200),
-        a("2026-12-02T12:00:00Z", "course", 1800),
-        a("2026-11-29T12:00:00Z", "course", 9999), // semaine précédente
-      ],
-      "2026-12-02",
-    );
-    expect([s.debut, s.fin]).toEqual(["2026-11-30", "2026-12-06"]);
-    expect(s.parSport.map((p) => [p.sport, p.totaux.dureeS])).toEqual([
+  it("égalent la somme des activités de ces 7 jours, bornes comprises", () => {
+    const dedans = [
+      a("2026-11-30T05:00:00Z", "course", 3600), // lundi 00 h 00 à Toronto
+      a("2026-12-01T12:00:00Z", "velo_route", 7200, 90),
+      a("2026-12-07T04:59:00Z", "course", 1800, null), // dimanche 23 h 59
+    ];
+    const dehors = [
+      a("2026-11-30T04:59:00Z", "course", 9999), // dimanche précédent 23 h 59
+      a("2026-12-07T05:00:00Z", "course", 9999), // lundi suivant 00 h 00
+    ];
+    const t = totauxSemaine("2026-12-03", [], [...dedans, ...dehors]);
+    expect(t.lundi).toBe("2026-11-30");
+    expect(t.realise.total.dureeS).toBe(dedans.reduce((s, x) => s + x.dureeS, 0));
+    expect(t.realise.total.distanceM).toBe(3000);
+    expect(t.realise.total.deniveleM).toBe(30);
+    expect(t.realise.total.charge).toBe(140);
+    expect(t.realise.total.chargesIncompletes).toBe(1);
+    expect(t.realise.parSport.map((p) => [p.sport, p.volume.dureeS])).toEqual([
       ["course", 5400],
       ["velo_route", 7200],
     ]);
-    expect(s.total.dureeS).toBe(12_600);
   });
 
   it("semaine vide", () => {
-    const s = semaineEnCours([], "2026-12-02");
-    expect(s.parSport).toEqual([]);
-    expect(s.total.nbActivites).toBe(0);
+    const t = totauxSemaine("2026-12-02", [], []);
+    expect(t.realise.parSport).toEqual([]);
+    expect(t.realise.total.nb).toBe(0);
   });
 });
