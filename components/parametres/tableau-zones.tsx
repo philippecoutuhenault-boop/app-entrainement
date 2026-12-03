@@ -1,3 +1,4 @@
+import { PastilleZone } from "@/components/theme/pastille-zone";
 import { Badge } from "@/components/ui/badge";
 import {
   libelleEntier,
@@ -64,7 +65,9 @@ export function TableauZones({
         <tbody>
           {zones.map((z) => (
             <tr key={z.numero} className="border-t">
-              <td className="py-1.5 pr-3 font-medium">Z{z.numero}</td>
+              <td className="py-1.5 pr-3 font-medium">
+                <PastilleZone zone={z.numero} />
+              </td>
               {cols.map((c) => (
                 <td key={c.titre} className="py-1.5 pr-3">
                   {c.valeur(z)}

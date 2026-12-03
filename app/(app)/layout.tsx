@@ -2,6 +2,8 @@ import { Suspense, type ReactNode } from "react";
 import { BoutonDeconnexion } from "@/components/auth/bouton-deconnexion";
 import { LiensNavigation, Navigation } from "@/components/navigation";
 import { exigerUtilisateur } from "@/lib/auth/session";
+import { feuilleCouleursSports } from "@/lib/theme/couleurs-sports";
+import { lireCouleursSports } from "@/lib/theme/couleurs-sports.server";
 
 /** Toutes les pages de ce groupe exigent d'être connecté avec le courriel autorisé. */
 export default function LayoutConnecte({ children }: { children: ReactNode }) {
@@ -23,5 +25,12 @@ export default function LayoutConnecte({ children }: { children: ReactNode }) {
 
 async function Garde({ children }: { children: ReactNode }) {
   await exigerUtilisateur();
-  return children;
+  // Couleurs des sports choisies dans Paramètres : remplacent les variables --sport-* du thème.
+  const feuille = feuilleCouleursSports(await lireCouleursSports());
+  return (
+    <>
+      {feuille && <style>{feuille}</style>}
+      {children}
+    </>
+  );
 }

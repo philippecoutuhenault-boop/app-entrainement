@@ -7,6 +7,8 @@ import { creerClientServeur } from "@/lib/supabase/server";
 /** Ordre de lecture stable (pagination) et lisible dans le fichier. */
 const ORDRE: Record<TableExport, string[]> = {
   activities: ["debut", "id"],
+  planned_workouts: ["date", "ordre", "id"],
+  workout_templates: ["nom", "id"],
   wellness_daily: ["date", "id"],
   thresholds: ["sport", "date_effet", "id"],
   zones: ["threshold_id", "type", "numero", "id"],

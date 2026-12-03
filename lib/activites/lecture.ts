@@ -3,6 +3,7 @@ import "server-only";
 import { sportDesSeuils, type SousSport, type SportActivite } from "@/lib/fit/sport";
 import type { TempsParZone } from "@/lib/metrics/temps-en-zones";
 import type { Zone } from "@/lib/metrics/zones";
+import { estTypeSeance, type TypeSeance } from "@/lib/theme/palette";
 import { getZonesAt } from "@/lib/seuils/zones-a-date";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -14,6 +15,8 @@ export interface ActiviteListe {
   dureeS: number;
   distanceM: number | null;
   deniveleM: number | null;
+  /** Type de séance (modifiable à la main; null = aucun). */
+  type: TypeSeance | null;
 }
 
 export interface ActiviteDetail extends ActiviteListe {
@@ -36,6 +39,7 @@ interface Ligne {
   duree_s: number;
   distance_m: number | string | null;
   denivele_pos_m: number | string | null;
+  type: string | null;
 }
 
 interface LigneDetail extends Ligne {
@@ -48,7 +52,7 @@ interface LigneDetail extends Ligne {
   temps_par_zone: TempsParZone | null;
 }
 
-const COLONNES = "id, debut, sport, sous_sport, duree_s, distance_m, denivele_pos_m";
+const COLONNES = "id, debut, sport, sous_sport, duree_s, distance_m, denivele_pos_m, type";
 const COLONNES_DETAIL = `${COLONNES}, source, duree_ecoulee_s, fc_moy, fc_max, puissance_moy, puissance_norm, temps_par_zone`;
 
 const nombre = (v: number | string | null) => (v === null ? null : Number(v));
@@ -62,6 +66,7 @@ function versListe(l: Ligne): ActiviteListe {
     dureeS: l.duree_s,
     distanceM: nombre(l.distance_m),
     deniveleM: nombre(l.denivele_pos_m),
+    type: estTypeSeance(l.type) ? l.type : null,
   };
 }
 

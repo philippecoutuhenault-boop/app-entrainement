@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { AvertissementCle } from "@/components/garmin/avertissement-cle";
 import { ImportHistorique } from "@/components/garmin/import-historique";
+import { FormulaireCouleursSports } from "@/components/parametres/formulaire-couleurs-sports";
 import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
 import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
 import { SectionSport } from "@/components/parametres/section-sport";
@@ -14,6 +15,8 @@ import { dateMinimum, ilYaDouzeMois } from "@/lib/garmin/import-historique";
 import { lireImportHistorique } from "@/lib/garmin/import-historique.server";
 import { lireSeuilsParametres } from "@/lib/seuils/lecture";
 import { SPORTS_PARAMETRES } from "@/lib/seuils/validation";
+import { couleursEffectives } from "@/lib/theme/couleurs-sports";
+import { lireCouleursSports } from "@/lib/theme/couleurs-sports.server";
 
 export const metadata: Metadata = { title: "Paramètres · App d'entraînement" };
 
@@ -21,10 +24,11 @@ export const metadata: Metadata = { title: "Paramètres · App d'entraînement" 
 export const maxDuration = 60;
 
 export default async function Parametres() {
-  const [{ date, parSport }, cleGarmin, importHistorique] = await Promise.all([
+  const [{ date, parSport }, cleGarmin, importHistorique, couleursSports] = await Promise.all([
     lireSeuilsParametres(),
     lireExpirationCle(),
     lireImportHistorique(),
+    lireCouleursSports(),
   ]);
 
   return (
@@ -85,6 +89,19 @@ export default async function Parametres() {
             dateMin={dateMinimum(date)}
             aujourdhui={date}
           />
+        </CardContent>
+      </Card>
+
+      <Card id="couleurs">
+        <CardHeader>
+          <CardTitle className="text-lg">Couleurs des sports</CardTitle>
+          <CardDescription>
+            Couleur des cartes du calendrier, pour le mode clair et le mode sombre. Les couleurs des zones et
+            des types sont fixes.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FormulaireCouleursSports couleurs={couleursEffectives(couleursSports)} />
         </CardContent>
       </Card>
 

@@ -38,16 +38,17 @@ begin
 end;
 $$;
 
--- 3. RLS activée sur les 6 tables, 4 politiques chacune.
+-- 3. RLS activée sur les 8 tables, 4 politiques chacune.
 do $$
 declare n integer;
 begin
   select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
     where s.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
-      and c.relname in ('thresholds', 'zones', 'races', 'activities', 'activity_streams', 'wellness_daily');
-  if n <> 6 then raise exception 'RLS : 6 tables attendues, % trouvées', n; end if;
+      and c.relname in ('thresholds', 'zones', 'races', 'activities', 'activity_streams', 'wellness_daily',
+                        'workout_templates', 'planned_workouts');
+  if n <> 8 then raise exception 'RLS : 8 tables attendues, % trouvées', n; end if;
   select count(*) into n from pg_policies where schemaname = 'public';
-  if n <> 24 then raise exception 'politiques : 24 attendues, % trouvées', n; end if;
+  if n <> 32 then raise exception 'politiques : 32 attendues, % trouvées', n; end if;
 end;
 $$;
 
@@ -274,6 +275,54 @@ end;
 $$;
 reset role;
 
+-- 4e. Planification (2a) : modèle, séance prévue, type d'activité, liens qui survivent aux suppressions.
+set request.jwt.claim.sub = :'proprio';
+set role authenticated;
+do $$
+declare v_modele uuid; v_seance uuid; v_act uuid; n integer;
+begin
+  insert into public.workout_templates (nom, sport, type, structure, duree_s, tags)
+    values ('5 × 4 min Z4', 'course', 'intervalles', '{"version": 1, "elements": []}', 3000, '{intervalles}')
+    returning id into v_modele;
+  insert into public.planned_workouts (date, titre, sport, type, template_id, duree_prevue_s, distance_prevue_m, denivele_prevu_m)
+    values ('2026-12-07', '5 × 4 min Z4', 'course', 'intervalles', v_modele, 3000, 10500, 40)
+    returning id into v_seance;
+  select id into v_act from public.activities where id_externe = 'test-1';
+
+  -- Type d'activité vide par défaut, modifiable; lien vers la séance prévue.
+  if (select type from public.activities where id = v_act) is not null then
+    raise exception 'activities.type : vide attendu par défaut';
+  end if;
+  update public.activities set type = 'competition', planned_workout_id = v_seance where id = v_act;
+
+  begin
+    update public.activities set type = 'course' where id = v_act;
+    raise exception 'activities.type : valeur hors liste acceptée';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.planned_workouts (date, titre, sport, structure) values ('2026-12-08', 'x', 'course', '[]');
+    raise exception 'planned_workouts.structure : tableau accepté (objet attendu)';
+  exception when check_violation then null;
+  end;
+
+  -- Supprimer le modèle garde la séance (template_id vidé); supprimer la séance garde l'activité.
+  delete from public.workout_templates where id = v_modele;
+  if (select template_id from public.planned_workouts where id = v_seance) is not null then
+    raise exception 'planned_workouts : template_id non vidé';
+  end if;
+  delete from public.planned_workouts where id = v_seance;
+  select count(*) into n from public.activities where id = v_act and planned_workout_id is null and type = 'competition';
+  if n <> 1 then raise exception 'activities : lien vers la séance non vidé ou activité perdue'; end if;
+  update public.activities set type = null where id = v_act;
+
+  -- Une séance et un modèle restent pour le test de l'intrus.
+  insert into public.workout_templates (nom, sport) values ('Sortie longue 2 h Z2', 'course');
+  insert into public.planned_workouts (date, titre, sport, duree_prevue_s) values ('2026-12-13', 'Sortie longue', 'course', 7200);
+end;
+$$;
+reset role;
+
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'intrus@example.test');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
@@ -284,6 +333,7 @@ begin
   select (select count(*) from public.thresholds) + (select count(*) from public.zones)
        + (select count(*) from public.races) + (select count(*) from public.activities)
        + (select count(*) from public.activity_streams) + (select count(*) from public.wellness_daily)
+       + (select count(*) from public.workout_templates) + (select count(*) from public.planned_workouts)
     into n;
   if n <> 0 then raise exception 'intrus : 0 ligne attendue, % vues', n; end if;
 
@@ -311,6 +361,13 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'intrus : a supprimé % zone(s)', n; end if;
 
+  update public.planned_workouts set date = '2026-01-01';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'intrus : a déplacé % séance(s) prévue(s)', n; end if;
+  delete from public.workout_templates;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'intrus : a supprimé % séance(s) type(s)', n; end if;
+
   begin
     insert into public.races (user_id, nom, date, sport, priorite)
       values (v_proprio, 'faux', '2027-01-01', 'course', 'C');
@@ -320,6 +377,17 @@ begin
 end;
 $$;
 reset role;
+
+-- 6b. Séance prévue rattachée au modèle d'un autre utilisateur : refusée par la clé composite.
+do $$
+begin
+  insert into public.planned_workouts (user_id, date, titre, sport, template_id)
+    select '00000000-0000-0000-0000-0000000000aa', '2026-12-01', 'x', 'course', id
+    from public.workout_templates limit 1;
+  raise exception 'séance sur le modèle d''un autre utilisateur acceptée';
+exception when foreign_key_violation then null;
+end;
+$$;
 
 -- 6. Zone rattachée au seuil d'un autre utilisateur : refusée par la clé composite.
 do $$
@@ -338,6 +406,13 @@ do $$
 begin
   perform 1 from public.races;
   raise exception 'anon : lecture de races permise';
+exception when insufficient_privilege then null;  -- droits retirés, attendu
+end;
+$$;
+do $$
+begin
+  perform 1 from public.planned_workouts;
+  raise exception 'anon : lecture de planned_workouts permise';
 exception when insufficient_privilege then null;  -- droits retirés, attendu
 end;
 $$;
