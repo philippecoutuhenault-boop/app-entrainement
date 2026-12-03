@@ -1,6 +1,7 @@
 import "server-only";
 
 import { mettreAJourCharge } from "@/lib/charge/recalcul.server";
+import { lierApresImport } from "@/lib/liaison/liaison.server";
 import { clientGarmin } from "@/lib/garmin/serveur";
 import {
   annulerImport,
@@ -56,6 +57,8 @@ export async function avancerImportGarmin(budgetMs = BUDGET_MS): Promise<EtatImp
     budgetMs,
   });
   await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_IMPORT, suivant);
+  // Liaison des activités de la tranche aux séances prévues (les liens existants ne changent pas).
+  await lierApresImport(admin, utilisateur.id, "import de l'historique");
   // Charge des activités importées dans le temps qui reste (le reste au prochain appel).
   const reste = budgetMs + BUDGET_CHARGE_MS - (Date.now() - debut);
   if (reste > 2_000) await mettreAJourCharge(admin, utilisateur.id, reste, "import de l'historique");
