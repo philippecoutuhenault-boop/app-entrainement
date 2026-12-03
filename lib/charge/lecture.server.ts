@@ -31,3 +31,14 @@ export async function lireDonneesCharge(): Promise<DonneesCharge> {
     fcRepos: (sante.data ?? []).map((l) => ({ date: l.date, fcRepos: l.fc_repos })),
   };
 }
+
+/** Activités dont la charge n'est pas encore calculée (utilisateur connecté). */
+export async function compterChargesEnAttente(): Promise<number> {
+  const supabase = await creerClientServeur();
+  const { count, error } = await supabase
+    .from("activities")
+    .select("id", { count: "exact", head: true })
+    .is("methode_charge", null);
+  if (error) throw new Error(`Lecture des activités impossible : ${error.message}`);
+  return count ?? 0;
+}

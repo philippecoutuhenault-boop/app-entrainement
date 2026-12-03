@@ -6,9 +6,11 @@ import { ImportHistorique } from "@/components/garmin/import-historique";
 import { FormulaireCouleursSports } from "@/components/parametres/formulaire-couleurs-sports";
 import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
 import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
+import { RecalculCharge } from "@/components/parametres/recalcul-charge";
 import { SectionSport } from "@/components/parametres/section-sport";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { compterChargesEnAttente } from "@/lib/charge/lecture.server";
 import { LIBELLES_TABLE, TABLES_EXPORT } from "@/lib/export/csv";
 import { lireExpirationCle } from "@/lib/garmin/cle";
 import { dateMinimum, ilYaDouzeMois } from "@/lib/garmin/import-historique";
@@ -20,15 +22,16 @@ import { lireCouleursSports } from "@/lib/theme/couleurs-sports.server";
 
 export const metadata: Metadata = { title: "Paramètres · App d'entraînement" };
 
-/** L'import de l'historique travaille jusqu'à 40 s par appel (action serveur de cette page). */
+/** L'import de l'historique et le recalcul de la charge travaillent jusqu'à 40-50 s par appel. */
 export const maxDuration = 60;
 
 export default async function Parametres() {
-  const [{ date, parSport }, cleGarmin, importHistorique, couleursSports] = await Promise.all([
+  const [{ date, parSport }, cleGarmin, importHistorique, couleursSports, chargesEnAttente] = await Promise.all([
     lireSeuilsParametres(),
     lireExpirationCle(),
     lireImportHistorique(),
     lireCouleursSports(),
+    compterChargesEnAttente(),
   ]);
 
   return (
@@ -67,6 +70,20 @@ export default async function Parametres() {
               parSport.velo.enVigueur?.zones.fc.some((z) => z.estimee) ?? true
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card id="charge">
+        <CardHeader>
+          <CardTitle className="text-lg">Charge</CardTitle>
+          <CardDescription>
+            La charge de chaque activité (unité TSS, 1 h au seuil = 100) se calcule seule après chaque synchro,
+            import ou nouveau seuil, avec les seuils en vigueur à sa date. Le recalcul complet refait toutes les
+            activités, puis forme, fatigue, fraîcheur, ACWR, monotonie et contrainte (table daily_metrics).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <RecalculCharge enAttente={chargesEnAttente} />
         </CardContent>
       </Card>
 
