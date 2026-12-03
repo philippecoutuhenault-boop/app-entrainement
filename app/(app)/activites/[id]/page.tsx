@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChoixTypeActivite } from "@/components/activites/choix-type";
 import { PastilleZone } from "@/components/theme/pastille-zone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,7 +53,8 @@ export default async function Activite({ params }: PageProps<"/activites/[id]">)
       </header>
 
       <Card>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          <ChoixTypeActivite id={a.id} type={a.type} />
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
             {mesures.map(([titre, valeur]) => (
               <div key={titre} className="flex flex-col">

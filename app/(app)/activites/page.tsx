@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "cn";
+import { PastilleType } from "@/components/theme/pastille-type";
 import { buttonVariants } from "@/components/ui/button";
 import { lireActivites } from "@/lib/activites/lecture";
 import { dateLocale } from "@/lib/dates";
@@ -54,7 +55,12 @@ export default async function Activites() {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{libelleSport(a.sport, a.sousSport)}</td>
+                  <td className="px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      {libelleSport(a.sport, a.sousSport)}
+                      <PastilleType type={a.type} compact />
+                    </span>
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">{formaterDuree(a.dureeS)}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                     {formaterDistance(a.distanceM)}
