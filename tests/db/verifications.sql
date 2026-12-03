@@ -38,17 +38,17 @@ begin
 end;
 $$;
 
--- 3. RLS activée sur les 8 tables, 4 politiques chacune.
+-- 3. RLS activée sur les 9 tables, 4 politiques chacune.
 do $$
 declare n integer;
 begin
   select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
     where s.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
       and c.relname in ('thresholds', 'zones', 'races', 'activities', 'activity_streams', 'wellness_daily',
-                        'workout_templates', 'planned_workouts');
-  if n <> 8 then raise exception 'RLS : 8 tables attendues, % trouvées', n; end if;
+                        'workout_templates', 'planned_workouts', 'daily_metrics');
+  if n <> 9 then raise exception 'RLS : 9 tables attendues, % trouvées', n; end if;
   select count(*) into n from pg_policies where schemaname = 'public';
-  if n <> 32 then raise exception 'politiques : 32 attendues, % trouvées', n; end if;
+  if n <> 36 then raise exception 'politiques : 36 attendues, % trouvées', n; end if;
 end;
 $$;
 
@@ -323,6 +323,61 @@ end;
 $$;
 reset role;
 
+-- 4f. Charge (3a) : méthode gardée avec la charge, daily_metrics remplacée en entier.
+set request.jwt.claim.sub = :'proprio';
+set role authenticated;
+do $$
+declare n integer; v_id uuid;
+begin
+  -- Nouvelle activité : charge à calculer (méthode vide).
+  select id into v_id from public.activities where id_externe = 'test-1';
+  if (select methode_charge from public.activities where id = v_id) is not null then
+    raise exception 'charge : méthode remplie avant le calcul';
+  end if;
+  update public.activities set charge = 72.4, methode_charge = 'fc', charge_source = 'flux' where id = v_id;
+  begin
+    update public.activities set methode_charge = 'devinee' where id = v_id;
+    raise exception 'charge : méthode inconnue acceptée';
+  exception when check_violation then null;
+  end;
+  -- Charge inconnue : vide, jamais 0.
+  update public.activities set charge = null, methode_charge = 'inconnue', charge_source = null where id = v_id;
+
+  n := public.remplacer_daily_metrics('[
+    {"date": "2026-11-28", "sport": "course", "charge": 100, "nb_inconnues": 0, "ctl": 2.38, "atl": 14.29, "tsb": 0},
+    {"date": "2026-11-28", "sport": "total", "charge": 100, "nb_inconnues": 1, "ctl": 2.38, "atl": 14.29, "tsb": 0,
+     "acwr": null, "monotonie": null, "contrainte": null}]');
+  if n <> 2 then raise exception 'daily_metrics : 2 lignes attendues, % insérées', n; end if;
+  -- Deuxième remplacement : l'ancien contenu disparaît.
+  n := public.remplacer_daily_metrics('[{"date": "2026-11-29", "sport": "total", "charge": 0, "nb_inconnues": 0, "ctl": 2.32, "atl": 12.24, "tsb": -11.91}]');
+  select count(*) into n from public.daily_metrics;
+  if n <> 1 then raise exception 'daily_metrics : 1 ligne attendue après remplacement, % vues', n; end if;
+  -- Une ligne invalide annule tout le remplacement.
+  begin
+    perform public.remplacer_daily_metrics('[{"date": "2026-11-30", "sport": "ski", "charge": 0, "ctl": 0, "atl": 0, "tsb": 0}]');
+    raise exception 'daily_metrics : sport invalide accepté';
+  exception when check_violation then null;
+  end;
+  select count(*) into n from public.daily_metrics where date = '2026-11-29';
+  if n <> 1 then raise exception 'daily_metrics : remplacement partiel après une erreur'; end if;
+end;
+$$;
+reset role;
+
+-- 4g. Synchro sans session (clé secrète) : remplacement pour l'utilisateur donné.
+set request.jwt.claim.sub = '';
+set role service_role;
+do $$
+declare n integer; v_proprio uuid := current_setting('app.proprio')::uuid;
+begin
+  n := public.remplacer_daily_metrics_pour(v_proprio,
+    '[{"date": "2026-11-30", "sport": "total", "charge": 50, "nb_inconnues": 0, "ctl": 3.4, "atl": 17.6, "tsb": -9.9}]');
+  select count(*) into n from public.daily_metrics where user_id = v_proprio;
+  if n <> 1 then raise exception 'synchro : daily_metrics non remplacée (% lignes)', n; end if;
+end;
+$$;
+reset role;
+
 -- 5. Un autre utilisateur ne voit rien et ne peut rien écrire chez le propriétaire.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'intrus@example.test');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
@@ -334,6 +389,7 @@ begin
        + (select count(*) from public.races) + (select count(*) from public.activities)
        + (select count(*) from public.activity_streams) + (select count(*) from public.wellness_daily)
        + (select count(*) from public.workout_templates) + (select count(*) from public.planned_workouts)
+       + (select count(*) from public.daily_metrics)
     into n;
   if n <> 0 then raise exception 'intrus : 0 ligne attendue, % vues', n; end if;
 
@@ -360,6 +416,15 @@ begin
   delete from public.zones;
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'intrus : a supprimé % zone(s)', n; end if;
+
+  begin
+    perform public.remplacer_daily_metrics_pour(v_proprio, '[]');
+    -- Rien n'est visible : la suppression ne touche aucune ligne du propriétaire.
+    perform public.remplacer_daily_metrics_pour(v_proprio,
+      '[{"date": "2026-01-01", "sport": "total", "charge": 0, "nb_inconnues": 0, "ctl": 0, "atl": 0, "tsb": 0}]');
+    raise exception 'intrus : daily_metrics écrite chez le propriétaire';
+  exception when insufficient_privilege then null;  -- refus RLS attendu
+  end;
 
   update public.planned_workouts set date = '2026-01-01';
   get diagnostics n = row_count;
@@ -414,6 +479,20 @@ begin
   perform 1 from public.planned_workouts;
   raise exception 'anon : lecture de planned_workouts permise';
 exception when insufficient_privilege then null;  -- droits retirés, attendu
+end;
+$$;
+do $$
+begin
+  perform 1 from public.daily_metrics;
+  raise exception 'anon : lecture de daily_metrics permise';
+exception when insufficient_privilege then null;  -- droits retirés, attendu
+end;
+$$;
+do $$
+begin
+  perform public.remplacer_daily_metrics('[]');
+  raise exception 'anon : remplacer_daily_metrics permis';
+exception when insufficient_privilege then null;  -- exécution retirée, attendu
 end;
 $$;
 do $$
