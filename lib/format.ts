@@ -35,3 +35,9 @@ export function formaterHeure(instant: Date): string {
   const m = parties.find((p) => p.type === "minute")?.value ?? "";
   return `${h} h ${m}`;
 }
+
+/** Durée « 1 h 00 » (heures et minutes), ex. 3600 → « 1 h 00 », 2700 → « 0 h 45 ». */
+export function formaterDureeHeures(secondes: number): string {
+  const min = Math.max(0, Math.round(secondes / 60));
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}

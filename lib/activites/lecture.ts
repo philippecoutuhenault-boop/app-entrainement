@@ -3,6 +3,7 @@ import "server-only";
 import { estMethodeCharge } from "@/lib/charge/affichage";
 import { sportDesSeuils, type SousSport, type SportActivite } from "@/lib/fit/sport";
 import type { MethodeCharge, SourceCharge } from "@/lib/metrics/charge/methode";
+import type { Liaison } from "@/lib/metrics/liaison";
 import type { TempsParZone } from "@/lib/metrics/temps-en-zones";
 import type { Zone } from "@/lib/metrics/zones";
 import { estTypeSeance, type TypeSeance } from "@/lib/theme/palette";
@@ -37,6 +38,10 @@ export interface ActiviteDetail extends ActiviteListe {
   decouplagePct: number | null;
   /** Zones FC du seuil en vigueur à la date de l'activité ([] si aucune) */
   zonesFc: Zone[];
+  /** Séance prévue liée, ou null. */
+  seanceId: string | null;
+  /** null = jamais liée ni déliée. */
+  liaison: Liaison | null;
 }
 
 interface Ligne {
@@ -62,10 +67,12 @@ interface LigneDetail extends Ligne {
   methode_charge: string | null;
   charge_source: string | null;
   decouplage_pct: number | string | null;
+  planned_workout_id: string | null;
+  liaison: string | null;
 }
 
 const COLONNES = "id, debut, sport, sous_sport, duree_s, distance_m, denivele_pos_m, type";
-const COLONNES_DETAIL = `${COLONNES}, source, duree_ecoulee_s, fc_moy, fc_max, puissance_moy, puissance_norm, temps_par_zone, charge, methode_charge, charge_source, decouplage_pct`;
+const COLONNES_DETAIL = `${COLONNES}, source, duree_ecoulee_s, fc_moy, fc_max, puissance_moy, puissance_norm, temps_par_zone, charge, methode_charge, charge_source, decouplage_pct, planned_workout_id, liaison`;
 
 const nombre = (v: number | string | null) => (v === null ? null : Number(v));
 
@@ -127,5 +134,7 @@ export async function lireActivite(id: string): Promise<ActiviteDetail | null> {
     sourceCharge: data.charge_source === "flux" || data.charge_source === "resume" ? data.charge_source : null,
     decouplagePct: nombre(data.decouplage_pct),
     zonesFc: zones?.zones.fc ?? [],
+    seanceId: data.planned_workout_id,
+    liaison: data.liaison === "auto" || data.liaison === "manuel" ? data.liaison : null,
   };
 }
