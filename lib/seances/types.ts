@@ -241,3 +241,54 @@ export function ordreSuivant(seances: readonly Pick<SeancePrevue, "date" | "ordr
   const ordres = seances.filter((s) => s.date === date).map((s) => s.ordre);
   return ordres.length ? Math.max(...ordres) + 1 : 0;
 }
+
+/** Données de l'éditeur à partir d'une séance prévue. */
+export function donneesDeSeance(s: SeancePrevue): DonneesSeance {
+  return {
+    titre: s.titre,
+    sport: s.sport,
+    sousSport: s.sousSport,
+    type: s.type,
+    date: s.date,
+    tags: [],
+    notes: s.notes,
+    structure: s.structure ?? { version: 1, elements: [], cible: null },
+    dureeS: s.dureeS,
+    distanceM: s.distanceM,
+    deniveleM: s.deniveleM,
+  };
+}
+
+/** Données de l'éditeur à partir d'une séance type (date donnée pour une nouvelle séance prévue). */
+export function donneesDeModele(m: ModeleSeance, date: string | null = null): DonneesSeance {
+  return {
+    titre: m.nom,
+    sport: m.sport,
+    sousSport: m.sousSport,
+    type: m.type,
+    date,
+    tags: m.tags,
+    notes: m.notes,
+    structure: m.structure ?? { version: 1, elements: [], cible: null },
+    dureeS: m.dureeS,
+    distanceM: m.distanceM,
+    deniveleM: m.deniveleM,
+  };
+}
+
+/** Séance vide (nouvelle séance ou nouveau modèle). */
+export function donneesVides(date: string | null): DonneesSeance {
+  return {
+    titre: "",
+    sport: "course",
+    sousSport: null,
+    type: null,
+    date,
+    tags: [],
+    notes: null,
+    structure: { version: 1, elements: [], cible: null },
+    dureeS: null,
+    distanceM: null,
+    deniveleM: null,
+  };
+}

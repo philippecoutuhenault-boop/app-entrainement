@@ -1,6 +1,7 @@
 import "server-only";
 
 import { bornesUtc, jourActivite } from "@/lib/calendrier/semaines";
+import { sportDesSeuils, type SportActivite } from "@/lib/fit/sport";
 import {
   COLONNES_ACTIVITE_CALENDRIER,
   COLONNES_MODELE,
@@ -16,6 +17,8 @@ import {
   type ModeleSeance,
   type SeancePrevue,
 } from "@/lib/seances/types";
+import type { ZonesParType } from "@/lib/seuils/types";
+import { getZonesAt } from "@/lib/seuils/zones-a-date";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof creerClientServeur>>;
@@ -89,4 +92,11 @@ export async function lireModele(id: string, client?: Client): Promise<ModeleSea
     .maybeSingle<LigneModele>();
   if (error) throw new Error(`Lecture de la séance type impossible : ${error.message}`);
   return data ? versModele(data) : null;
+}
+
+/** Zones en vigueur pour le sport d'une séance à une date (null si le sport n'a pas de seuils). */
+export async function lireZonesSeance(sport: SportActivite, date: string): Promise<ZonesParType | null> {
+  const s = sportDesSeuils(sport);
+  if (!s) return null;
+  return (await getZonesAt(s, date, await creerClientServeur()))?.zones ?? null;
 }
