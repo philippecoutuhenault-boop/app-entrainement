@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { lignesTempsEnZones } from "@/lib/activites/affichage";
 import { lireActivite } from "@/lib/activites/lecture";
+import { formaterCharge, formaterDecouplage, libelleMethode } from "@/lib/charge/affichage";
 import { dateLocale } from "@/lib/dates";
 import { libelleSport } from "@/lib/fit/sport";
 import { formaterDenivele, formaterDistance, formaterDuree, formaterHeure } from "@/lib/format";
@@ -63,6 +64,39 @@ export default async function Activite({ params }: PageProps<"/activites/[id]">)
               </div>
             ))}
           </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Charge</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <div className="flex flex-col">
+              <dt className="text-xs text-muted-foreground">Charge</dt>
+              <dd className="text-base font-medium tabular-nums">
+                {a.methodeCharge === null ? "…" : formaterCharge(a.charge)}
+              </dd>
+            </div>
+            <div className="col-span-1 flex flex-col sm:col-span-2">
+              <dt className="text-xs text-muted-foreground">Méthode</dt>
+              <dd className="text-base font-medium">{libelleMethode(a.methodeCharge, a.sourceCharge)}</dd>
+            </div>
+            {a.decouplagePct !== null && (
+              <div className="flex flex-col">
+                <dt className="text-xs text-muted-foreground">Découplage aérobie</dt>
+                <dd className="text-base font-medium tabular-nums">{formaterDecouplage(a.decouplagePct)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="text-xs text-muted-foreground">
+            {a.methodeCharge === null
+              ? "Charge pas encore calculée : elle le sera après la prochaine synchro, ou avec « Recalculer toute la charge » dans Paramètres."
+              : a.methodeCharge === "inconnue"
+                ? "Charge inconnue : aucune donnée de puissance, d'allure ou de FC utilisable, et aucun RPE. Elle n'est pas comptée comme 0."
+                : "Unité équivalente au TSS (1 h au seuil = 100), avec les seuils en vigueur à la date de l'activité."}
+          </p>
         </CardContent>
       </Card>
 

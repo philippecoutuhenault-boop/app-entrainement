@@ -1,3 +1,4 @@
+import { chargeCourte } from "@/lib/charge/affichage";
 import { LIBELLES_SPORT } from "@/lib/fit/sport";
 import type { TotauxSemaine, Volume } from "@/lib/calendrier/totaux";
 import { hm, kmCourt } from "@/lib/calendrier/vue";
@@ -10,13 +11,26 @@ function Ligne({ volume }: { volume: Volume | undefined }) {
     <span className="tabular-nums">
       {hm(volume.dureeS)} · {kmCourt(volume.distanceM)}
       {volume.deniveleM > 0 && ` · ${Math.round(volume.deniveleM)} m`}
+      {" · "}
+      <span
+        title={
+          volume.chargesIncompletes > 0
+            ? `Charge minimale : ${volume.chargesIncompletes} séance(s) sans charge connue, non comptée(s) comme 0`
+            : "Charge (unité TSS)"
+        }
+      >
+        {volume.chargesIncompletes > 0 && volume.chargesIncompletes === volume.nb
+          ? "charge ?"
+          : `charge ${volume.chargesIncompletes > 0 ? "≥ " : ""}${chargeCourte(volume.charge)}`}
+      </span>
     </span>
   );
 }
 
 /**
  * Totaux d'une semaine (lundi → dimanche) : prévu et réalisé côte à côte, par
- * sport et au total (heures h:mm, km, D+). Des nombres, sans couleur de conformité.
+ * sport et au total (heures h:mm, km, D+, charge). Des nombres, sans couleur de conformité.
+ * « ≥ » : au moins une séance n'a pas de charge connue (jamais comptée comme 0).
  */
 export function TotauxSemaineCalendrier({ totaux, compact = false }: { totaux: TotauxSemaine; compact?: boolean }) {
   const sports: SportActivite[] = [

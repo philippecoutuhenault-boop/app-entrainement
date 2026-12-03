@@ -10,6 +10,7 @@ const ORDRE: Record<TableExport, string[]> = {
   planned_workouts: ["date", "ordre", "id"],
   workout_templates: ["nom", "id"],
   wellness_daily: ["date", "id"],
+  daily_metrics: ["date", "sport"],
   thresholds: ["sport", "date_effet", "id"],
   zones: ["threshold_id", "type", "numero", "id"],
   races: ["date", "id"],

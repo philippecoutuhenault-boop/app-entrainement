@@ -7,6 +7,8 @@ import type { SousSport, SportActivite } from "@/lib/fit/sport";
 import { formaterHeure } from "@/lib/format";
 import { jourActivite } from "@/lib/calendrier/semaines";
 import { totauxSemaine, type TotauxSemaine } from "@/lib/calendrier/totaux";
+import type { ChargeEstimee } from "@/lib/metrics/charge/seance-planifiee";
+import type { MethodeCharge } from "@/lib/metrics/charge/methode";
 import type { ActiviteCalendrier, SeancePrevue } from "@/lib/seances/types";
 import type { TypeSeance } from "@/lib/theme/palette";
 
@@ -21,6 +23,10 @@ export interface CartePrevue {
   dureeS: number | null;
   distanceM: number | null;
   deniveleM: number | null;
+  /** Charge estimée (null = inconnue). */
+  charge: number | null;
+  /** Vraie si des étapes n'ont pas pu être comptées. */
+  chargePartielle: boolean;
 }
 
 export interface CarteRealisee {
@@ -34,9 +40,14 @@ export interface CarteRealisee {
   dureeS: number;
   distanceM: number | null;
   deniveleM: number | null;
+  charge: number | null;
+  /** null = pas encore calculée. */
+  methodeCharge: MethodeCharge | null;
 }
 
-export function versCartePrevue(s: SeancePrevue): CartePrevue {
+const SANS_CHARGE: ChargeEstimee = { charge: null, partielle: false };
+
+export function versCartePrevue(s: SeancePrevue, charge: ChargeEstimee = SANS_CHARGE): CartePrevue {
   return {
     id: s.id,
     date: s.date,
@@ -48,6 +59,8 @@ export function versCartePrevue(s: SeancePrevue): CartePrevue {
     dureeS: s.dureeS,
     distanceM: s.distanceM,
     deniveleM: s.deniveleM,
+    charge: charge.charge,
+    chargePartielle: charge.partielle,
   };
 }
 
@@ -62,6 +75,8 @@ export function versCarteRealisee(a: ActiviteCalendrier): CarteRealisee {
     dureeS: a.dureeS,
     distanceM: a.distanceM,
     deniveleM: a.deniveleM,
+    charge: a.charge,
+    methodeCharge: a.methodeCharge,
   };
 }
 
@@ -83,8 +98,13 @@ export function totauxDesSemaines(
 ): TotauxSemaine[] {
   // Les cartes réalisées portent déjà leur jour de Toronto : on le reprend à midi UTC,
   // qui reste ce jour-là à Toronto.
-  const activites = realisees.map((r) => ({ ...r, debut: new Date(`${r.jour}T12:00:00Z`) }));
-  const prev = prevues.map((p) => ({ ...p }));
+  const activites = realisees.map((r) => ({
+    ...r,
+    debut: new Date(`${r.jour}T12:00:00Z`),
+    // Inconnue ou pas encore calculée : jamais comptée comme 0.
+    charge: r.methodeCharge === null || r.methodeCharge === "inconnue" ? null : r.charge,
+  }));
+  const prev = prevues.map((p) => ({ ...p, chargeIncomplete: p.chargePartielle }));
   return lundis.map((l) => totauxSemaine(l, prev, activites));
 }
 

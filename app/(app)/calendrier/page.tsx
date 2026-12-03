@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Calendrier } from "@/components/calendrier/calendrier";
+import { lireDonneesCharge } from "@/lib/charge/lecture.server";
+import { estimerChargeSeance } from "@/lib/charge/seances";
 import { aujourdhui, ajouterJours } from "@/lib/dates";
 import { lireParametresCalendrier, naviguer, nomJour, nomMois, periodeVue, type Vue } from "@/lib/calendrier/semaines";
 import { lundisDe, versCartePrevue, versCarteRealisee } from "@/lib/calendrier/vue";
@@ -14,10 +16,11 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
   const jour = aujourdhui();
   const { vue, date } = lireParametresCalendrier(params, jour);
   const { debut, fin } = periodeVue(vue, date);
-  const [prevues, activites, modeles] = await Promise.all([
+  const [prevues, activites, modeles, donneesCharge] = await Promise.all([
     lireSeancesPrevues(debut, fin),
     lireActivitesCalendrier(debut, fin),
     lireModeles(),
+    lireDonneesCharge(),
   ]);
 
   const jours: string[] = [];
@@ -34,7 +37,7 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
         moisCourant={vue === "mois" ? date.slice(0, 7) : null}
         lundis={lundisDe(debut, fin)}
         jours={jours}
-        prevues={prevues.map(versCartePrevue)}
+        prevues={prevues.map((s) => versCartePrevue(s, estimerChargeSeance(s, donneesCharge)))}
         realisees={activites.map(versCarteRealisee)}
         modeles={modeles.map((m) => ({
           id: m.id,
@@ -57,7 +60,8 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
       />
       <p className="text-xs text-muted-foreground">
         Prévu : carte claire avec contour · Réalisé : carte pleine. Couleur de la carte = sport; pastille = type de
-        séance. Totaux du lundi au dimanche (h:mm, km, D+).
+        séance. Totaux du lundi au dimanche (h:mm, km, D+, charge). Charge : unité TSS (1 h au seuil = 100), estimée pour
+        le prévu; « ? » = inconnue, « ≥ » = une partie des séances n&apos;a pas de charge connue.
       </p>
     </main>
   );

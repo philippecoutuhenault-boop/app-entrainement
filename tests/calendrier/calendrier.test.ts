@@ -90,20 +90,36 @@ describe("totaux de la semaine (lundi → dimanche)", () => {
   it("prévu : lundi et dimanche inclus, par sport et au total", () => {
     const t = totauxSemaine("2026-12-03", prevues, activites);
     expect(t.lundi).toBe("2026-11-30");
-    expect(t.prevu.total).toEqual({ nb: 3, dureeS: 15600, distanceM: 35000, deniveleM: 240 });
+    expect(t.prevu.total).toEqual({ nb: 3, dureeS: 15600, distanceM: 35000, deniveleM: 240, charge: 0, chargesIncompletes: 3 });
     expect(t.prevu.parSport.map((p) => p.sport)).toEqual(["course", "velo_route"]);
-    expect(t.prevu.parSport[0]!.volume).toEqual({ nb: 2, dureeS: 10200, distanceM: 35000, deniveleM: 240 });
+    expect(t.prevu.parSport[0]!.volume).toMatchObject({ nb: 2, dureeS: 10200, distanceM: 35000, deniveleM: 240 });
   });
 
   it("réalisé : classé au jour de Toronto", () => {
     const t = totauxSemaine("2026-12-06", prevues, activites);
-    expect(t.realise.total).toEqual({ nb: 2, dureeS: 6100, distanceM: 14500, deniveleM: 60 });
+    expect(t.realise.total).toMatchObject({ nb: 2, dureeS: 6100, distanceM: 14500, deniveleM: 60 });
     expect(t.realise.parSport.map((p) => p.sport)).toEqual(["course", "natation"]);
+  });
+
+  it("charge : somme des charges connues; inconnue jamais comptée comme 0", () => {
+    const t = totauxSemaine(
+      "2026-12-03",
+      [
+        { date: "2026-12-01", sport: "course", dureeS: 3600, distanceM: null, deniveleM: null, charge: 100 },
+        { date: "2026-12-02", sport: "course", dureeS: 3600, distanceM: null, deniveleM: null, charge: null },
+      ],
+      [{ debut: new Date("2026-12-01T12:00:00Z"), sport: "musculation", dureeS: 3600, distanceM: null, deniveleM: null, charge: null }],
+    );
+    expect(t.prevu.total).toMatchObject({ charge: 100, chargesIncompletes: 1 });
+    expect(t.realise.total).toMatchObject({ charge: 0, chargesIncompletes: 1 });
   });
 
   it("semaine vide : totaux à zéro", () => {
     const t = totauxSemaine("2027-01-20", prevues, activites);
-    expect(t.prevu).toEqual({ parSport: [], total: { nb: 0, dureeS: 0, distanceM: 0, deniveleM: 0 } });
+    expect(t.prevu).toEqual({
+      parSport: [],
+      total: { nb: 0, dureeS: 0, distanceM: 0, deniveleM: 0, charge: 0, chargesIncompletes: 0 },
+    });
     expect(t.realise.total.nb).toBe(0);
   });
 });

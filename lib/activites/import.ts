@@ -6,6 +6,7 @@ import { importerOctetsFit } from "@/lib/activites/import-commun";
 import { estNomFit, TAILLE_MAX_FIT } from "@/lib/activites/limites";
 import type { AnalyseFit } from "@/lib/activites/preparation";
 import { exigerUtilisateur } from "@/lib/auth/session";
+import { mettreAJourCharge } from "@/lib/charge/recalcul.server";
 import { dateLocale } from "@/lib/dates";
 import { libelleSport } from "@/lib/fit/sport";
 import { formaterDistance, formaterDuree, formaterHeure } from "@/lib/format";
@@ -49,9 +50,11 @@ export async function importerFichierFit(formulaire: FormData): Promise<Resultat
   if (fichier.size > TAILLE_MAX_FIT) return erreur("Fichier trop gros (4 Mo au maximum).");
 
   const octets = new Uint8Array(await fichier.arrayBuffer());
-  const depot = creerDepotSupabase(await creerClientServeur(), utilisateur.id);
+  const client = await creerClientServeur();
+  const depot = creerDepotSupabase(client, utilisateur.id);
   const r = await importerOctetsFit(octets, depot, { source: "fit" });
   if (r.statut === "erreur") return r;
+  if (r.statut === "importe") await mettreAJourCharge(client, utilisateur.id, 10_000, "import .FIT");
 
   revalidatePath("/activites");
   return { statut: r.statut, id: r.id, resume: resumeAffiche(r.analyse) };

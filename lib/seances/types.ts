@@ -2,8 +2,10 @@
  * Séances prévues, séances types et activités du calendrier : types, conversion
  * des lignes Supabase et validation des données de l'éditeur. Pur.
  */
+import { estMethodeCharge } from "@/lib/charge/affichage";
 import { estDateValide } from "@/lib/dates";
 import { SOUS_SPORTS, SPORTS_ACTIVITE, type SousSport, type SportActivite } from "@/lib/fit/sport";
+import type { MethodeCharge } from "@/lib/metrics/charge/methode";
 import { lireStructure, type Structure } from "@/lib/seances/structure";
 import { estTypeSeance, type TypeSeance } from "@/lib/theme/palette";
 
@@ -40,6 +42,10 @@ export interface ActiviteCalendrier {
   dureeS: number;
   distanceM: number | null;
   deniveleM: number | null;
+  /** null = inconnue ou pas encore calculée. */
+  charge: number | null;
+  /** null = pas encore calculée. */
+  methodeCharge: MethodeCharge | null;
 }
 
 /* ---------- Lignes Supabase ---------- */
@@ -86,13 +92,16 @@ export interface LigneActiviteCalendrier {
   duree_s: number;
   distance_m: Num;
   denivele_pos_m: Num;
+  charge: Num;
+  methode_charge: string | null;
 }
 
 export const COLONNES_SEANCE =
   "id, date, ordre, titre, sport, sous_sport, type, template_id, structure, duree_prevue_s, distance_prevue_m, denivele_prevu_m, notes";
 export const COLONNES_MODELE =
   "id, nom, sport, sous_sport, type, structure, duree_s, distance_m, denivele_pos_m, notes, tags";
-export const COLONNES_ACTIVITE_CALENDRIER = "id, debut, sport, sous_sport, type, duree_s, distance_m, denivele_pos_m";
+export const COLONNES_ACTIVITE_CALENDRIER =
+  "id, debut, sport, sous_sport, type, duree_s, distance_m, denivele_pos_m, charge, methode_charge";
 
 const typeOuNull = (v: string | null) => (estTypeSeance(v) ? v : null);
 
@@ -140,6 +149,8 @@ export function versActiviteCalendrier(l: LigneActiviteCalendrier): ActiviteCale
     dureeS: l.duree_s,
     distanceM: nombre(l.distance_m),
     deniveleM: nombre(l.denivele_pos_m),
+    charge: nombre(l.charge),
+    methodeCharge: estMethodeCharge(l.methode_charge) ? l.methode_charge : null,
   };
 }
 

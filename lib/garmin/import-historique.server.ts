@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mettreAJourCharge } from "@/lib/charge/recalcul.server";
 import { clientGarmin } from "@/lib/garmin/serveur";
 import {
   annulerImport,
@@ -19,6 +20,9 @@ import { creerClientServeur } from "@/lib/supabase/server";
  * on ne commence plus de tranche après 40 s; une tranche dure rarement plus de 15 s.
  */
 export const BUDGET_MS = 40_000;
+
+/** Temps en plus pour la charge des activités importées (40 + 10 s < 60 s). */
+const BUDGET_CHARGE_MS = 10_000;
 
 /** État de l'import de l'utilisateur connecté, ou null. */
 export async function lireImportHistorique(): Promise<EtatImport | null> {
@@ -43,6 +47,7 @@ export async function demarrerImportGarmin(dateDebut: string): Promise<EtatImpor
 
 /** Avance l'import en cours dans le budget donné. Rend l'état (null s'il n'y a pas d'import). */
 export async function avancerImportGarmin(budgetMs = BUDGET_MS): Promise<EtatImport | null> {
+  const debut = Date.now();
   const { admin, utilisateur, etat } = await contexte();
   if (!etat || !peutAvancer(etat, new Date())) return etat;
   const suivant = await avancerImport(etat, {
@@ -51,6 +56,9 @@ export async function avancerImportGarmin(budgetMs = BUDGET_MS): Promise<EtatImp
     budgetMs,
   });
   await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_IMPORT, suivant);
+  // Charge des activités importées dans le temps qui reste (le reste au prochain appel).
+  const reste = budgetMs + BUDGET_CHARGE_MS - (Date.now() - debut);
+  if (reste > 2_000) await mettreAJourCharge(admin, utilisateur.id, reste, "import de l'historique");
   return suivant;
 }
 
