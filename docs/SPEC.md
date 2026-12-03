@@ -283,6 +283,7 @@ Toutes les charges sont exprimées dans une seule unité équivalente au TSS, o�
    `hrTSS = TRIMP / TRIMP(1 h à LT2) × 100`
 4. **Natation** : IF = vitesse / CSS (à mesurer). Tant que la CSS n'est pas mesurée, la charge vient du session-RPE.
    `sTSS = durée_h × IF³ × 100`
+   À partir de l'étape 2c (RPE saisis) : sans CSS, la natation prend d'abord le session-RPE, puis la FC seulement s'il n'y a pas de RPE, car la FC en natation sous-estime l'effort. Jusque-là (3a), l'ordre est CSS, puis FC, puis session-RPE.
 5. **Session-RPE (musculation, natation sans montre, toute séance sans données fiables)** : charge = durée (min) × RPE × k. Valeur de départ : k = 0,2. Le facteur k est ensuite recalibré automatiquement par régression sur les séances qui ont à la fois une hrTSS et un RPE.
 
 ### Charge estimée d'une séance planifiée
