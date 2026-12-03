@@ -1,6 +1,8 @@
 import "server-only";
 
+import { estMethodeCharge } from "@/lib/charge/affichage";
 import { sportDesSeuils, type SousSport, type SportActivite } from "@/lib/fit/sport";
+import type { MethodeCharge, SourceCharge } from "@/lib/metrics/charge/methode";
 import type { TempsParZone } from "@/lib/metrics/temps-en-zones";
 import type { Zone } from "@/lib/metrics/zones";
 import { estTypeSeance, type TypeSeance } from "@/lib/theme/palette";
@@ -27,6 +29,12 @@ export interface ActiviteDetail extends ActiviteListe {
   puissanceMoy: number | null;
   puissanceNorm: number | null;
   tempsParZone: TempsParZone | null;
+  /** Charge (unité TSS); null = inconnue ou pas encore calculée. */
+  charge: number | null;
+  /** Méthode de calcul; null = pas encore calculée. */
+  methodeCharge: MethodeCharge | null;
+  sourceCharge: SourceCharge | null;
+  decouplagePct: number | null;
   /** Zones FC du seuil en vigueur à la date de l'activité ([] si aucune) */
   zonesFc: Zone[];
 }
@@ -50,10 +58,14 @@ interface LigneDetail extends Ligne {
   puissance_moy: number | null;
   puissance_norm: number | null;
   temps_par_zone: TempsParZone | null;
+  charge: number | string | null;
+  methode_charge: string | null;
+  charge_source: string | null;
+  decouplage_pct: number | string | null;
 }
 
 const COLONNES = "id, debut, sport, sous_sport, duree_s, distance_m, denivele_pos_m, type";
-const COLONNES_DETAIL = `${COLONNES}, source, duree_ecoulee_s, fc_moy, fc_max, puissance_moy, puissance_norm, temps_par_zone`;
+const COLONNES_DETAIL = `${COLONNES}, source, duree_ecoulee_s, fc_moy, fc_max, puissance_moy, puissance_norm, temps_par_zone, charge, methode_charge, charge_source, decouplage_pct`;
 
 const nombre = (v: number | string | null) => (v === null ? null : Number(v));
 
@@ -110,6 +122,10 @@ export async function lireActivite(id: string): Promise<ActiviteDetail | null> {
     puissanceMoy: data.puissance_moy,
     puissanceNorm: data.puissance_norm,
     tempsParZone: data.temps_par_zone,
+    charge: nombre(data.charge),
+    methodeCharge: estMethodeCharge(data.methode_charge) ? data.methode_charge : null,
+    sourceCharge: data.charge_source === "flux" || data.charge_source === "resume" ? data.charge_source : null,
+    decouplagePct: nombre(data.decouplage_pct),
     zonesFc: zones?.zones.fc ?? [],
   };
 }
