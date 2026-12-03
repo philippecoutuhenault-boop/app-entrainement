@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creerDepotSupabase } from "@/lib/activites/depot-supabase";
 import { ErreurBase } from "@/lib/activites/erreur-base";
+import { mettreAJourCharge } from "@/lib/charge/recalcul.server";
 import { estCourrielAutorise } from "@/lib/auth/courriel";
 import { lireCourrielAutorise } from "@/lib/env";
 import { CHAMP_SYNCHRO, lireResultatSynchro } from "@/lib/garmin/etat-synchro";
@@ -72,6 +73,9 @@ export async function enregistrerMetadonnee(admin: SupabaseClient, userId: strin
   if (error) console.error(`Garmin : ${champ} non enregistré`, error.message);
 }
 
+/** Temps laissé au calcul de la charge après la synchro (le reste attend la synchro suivante). */
+const BUDGET_CHARGE_SYNCHRO_MS = 15_000;
+
 /**
  * Lance la synchro Garmin pour le seul utilisateur et garde le résultat dans
  * app_metadata (page « État de la synchro »). Utilisé par Vercel Cron et par
@@ -86,6 +90,8 @@ export async function lancerSynchroGarmin(declencheur: Declencheur): Promise<Res
     declencheur,
   });
 
+  // Charge des nouvelles activités, puis daily_metrics (n'échoue jamais la synchro).
+  await mettreAJourCharge(admin, utilisateur.id, BUDGET_CHARGE_SYNCHRO_MS, "synchro");
   await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_SYNCHRO, resultat);
   return resultat;
 }
