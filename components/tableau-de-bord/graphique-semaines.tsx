@@ -13,8 +13,8 @@ export interface PointSemaine {
   [groupe: string]: number | string | boolean;
 }
 
-const MARGES = { top: 8, right: 8, bottom: 0, left: -16 };
-const LARGEUR_AXE = 44;
+const MARGES = { top: 8, right: 8, bottom: 0, left: 0 };
+const LARGEUR_AXE = 48;
 
 const STYLE_INFOBULLE = {
   contentStyle: {
@@ -70,6 +70,7 @@ export function GraphiqueSemaines({
               formatter={(v, nom) => [heuresMinutes(Number(v)), String(nom)]}
             />
             <Legend
+              itemSorter={null}
               iconType="square"
               iconSize={10}
               wrapperStyle={{ fontSize: 12 }}
@@ -95,7 +96,8 @@ export function GraphiqueSemaines({
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={donnees} margin={MARGES} barCategoryGap="20%">
             <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis {...axeX} />
+            {/* Échelle en bandes, comme l'histogramme : chaque point est au centre de sa barre. */}
+            <XAxis {...axeX} scale="band" />
             <YAxis {...axeY} allowDecimals={false} />
             <Tooltip
               {...STYLE_INFOBULLE}

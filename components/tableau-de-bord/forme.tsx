@@ -14,15 +14,17 @@ function TuileForme({ tuile, repere }: { tuile: Tuile; repere?: string }) {
   const Fleche = tuile.ecart ? FLECHES[tuile.ecart.sens] : null;
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-lg border p-2.5 sm:p-3">
-      <div className="flex items-start justify-between gap-1">
-        <span className="flex items-center gap-1.5 text-xs font-medium sm:text-sm">
-          <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: `var(--serie-${tuile.mesure})` }} />
+      <span className="flex flex-col text-xs font-medium sm:flex-row sm:items-center sm:gap-1.5 sm:text-sm">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: `var(--serie-${tuile.mesure})` }} />
           {nom}
-          <span className="text-muted-foreground">({SIGLES_MESURE[tuile.mesure]})</span>
         </span>
+        <span className="font-normal text-muted-foreground">{SIGLES_MESURE[tuile.mesure]}</span>
+      </span>
+      <span className="flex items-center justify-between gap-1">
+        <span className="text-2xl font-semibold tabular-nums sm:text-3xl">{entier(tuile.valeur)}</span>
         <BoutonInfo titre={`${nom} (${SIGLES_MESURE[tuile.mesure]})`} texte={EXPLICATIONS_MESURE[tuile.mesure]} />
-      </div>
-      <span className="text-2xl font-semibold tabular-nums sm:text-3xl">{entier(tuile.valeur)}</span>
+      </span>
       {tuile.ecart && Fleche ? (
         <span
           className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums"

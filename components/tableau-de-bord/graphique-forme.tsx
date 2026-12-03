@@ -34,7 +34,7 @@ export function GraphiqueForme({ points, courses }: { points: PointGraphique[]; 
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label="Forme, fatigue et fraîcheur sur 90 jours, avec projection sur 14 jours">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={donnees} margin={{ top: 20, right: 8, bottom: 0, left: -16 }}>
+        <ComposedChart data={donnees} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="t"
@@ -52,7 +52,7 @@ export function GraphiqueForme({ points, courses }: { points: PointGraphique[]; 
             tickFormatter={(v: number) => signe(v)}
             tickLine={false}
             axisLine={false}
-            width={44}
+            width={48}
             allowDecimals={false}
           />
           <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.5} />
@@ -62,7 +62,13 @@ export function GraphiqueForme({ points, courses }: { points: PointGraphique[]; 
               x={versT(c.date)}
               stroke="var(--foreground)"
               strokeOpacity={0.6}
-              label={{ value: `★ ${c.nom} (${c.priorite})`, position: "insideTopLeft", fill: "var(--foreground)", fontSize: 11 }}
+              label={{
+                value: `★ ${c.nom} (${c.priorite})`,
+                // Étiquette du côté où il y a de la place (à gauche du trait dans la seconde moitié).
+                position: versT(c.date) > (premier + dernier) / 2 ? "insideTopRight" : "insideTopLeft",
+                fill: "var(--foreground)",
+                fontSize: 11,
+              }}
             />
           ))}
           <Tooltip
@@ -79,6 +85,7 @@ export function GraphiqueForme({ points, courses }: { points: PointGraphique[]; 
             formatter={(v, nom) => [signe(Number(v)), String(nom)]}
           />
           <Legend
+            itemSorter={null}
             iconType="plainline"
             wrapperStyle={{ fontSize: 12 }}
             formatter={(v: string) => <span style={{ color: "var(--foreground)" }}>{v}</span>}
