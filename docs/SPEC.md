@@ -13,6 +13,7 @@ L'app remplace TrainingPeaks pour un seul athlète (Philippe) : planifier les s�
 - Zones personnelles (test lactate) plutôt que génériques, avec historique des seuils.
 - Les données brutes restent chez Philippe : tout est exportable en CSV/JSON.
 - Mobile d'abord pour la séance du jour et le RPE; bureau pour la planification et l'analyse.
+- Les semaines vont toujours du lundi au dimanche, partout dans l'app (totaux, calendrier, graphiques, vue des semaines à venir).
 
 **Hors périmètre (v1)** : nutrition de course, suivi d'équipement, progression natation dédiée, allure ajustée à la pente (GAP).
 
@@ -147,8 +148,8 @@ Treize tables. La séance planifiée et l'activité réalisée sont deux tables 
 | `races` | nom, date, sport, distance, priorité (A/B/C), objectif | Calendrier de courses et comptes à rebours |
 | `training_blocks` | race_id, type (base, construction, spécifique, affûtage, décharge), début, fin, charge_cible | Blocs tracés par Philippe |
 | `workout_templates` | nom, sport, structure (JSON des étapes), durée, charge_estimée, tags | Bibliothèque de séances types |
-| `planned_workouts` | date, sport, template_id, structure, durée_prévue, distance_prévue, d+_prévu, charge_prévue, statut | Séances au calendrier |
-| `activities` | source, id_externe, début, sport, durée, distance, d+, fc_moy, puissance_moy, temps_par_zone (JSON), charge, découplage, fichier_fit, planned_workout_id | Séances réalisées et leurs métriques calculées |
+| `planned_workouts` | date, sport, type, template_id, structure, durée_prévue, distance_prévue, d+_prévu, charge_prévue, statut | Séances au calendrier |
+| `activities` | source, id_externe, début, sport, type, durée, distance, d+, fc_moy, puissance_moy, temps_par_zone (JSON), charge, découplage, fichier_fit, planned_workout_id | Séances réalisées et leurs métriques calculées |
 | `activity_streams` | activity_id, flux compressés (temps, FC, allure, puissance, altitude) | Données seconde par seconde pour les recalculs et les courbes de records |
 | `wellness_daily` | date, vfc_rmssd, fc_repos, sommeil_durée, sommeil_score, body_battery_max, body_battery_min, stress_moy | Données de récupération Garmin |
 | `daily_log` | date, humeur, courbatures, stress, motivation (1 à 5), notes | Journal subjectif du matin |
@@ -158,36 +159,40 @@ Treize tables. La séance planifiée et l'activité réalisée sont deux tables 
 
 `daily_metrics` est une table de cache : elle se reconstruit entièrement à partir des autres tables, par exemple après un changement de seuil.
 
+**Type de séance** : le champ `type` de `planned_workouts` et d'`activities` est facultatif. Ses valeurs sont : `recuperation`, `endurance`, `sortie_longue`, `tempo`, `seuil`, `intervalles`, `vo2max`, `competition`, `technique`, `musculation`. La valeur `competition` (affichée « Course » avec une étoile) se distingue du sport « course ». Une activité liée à une séance planifiée reprend le type de cette séance, et ce type reste modifiable. Le champ arrive avec l'étape 2a.
+
+**Couleurs des sports** : les couleurs choisies dans Paramètres sont rangées comme la date d'expiration de la clé Garmin, dans les métadonnées du compte Supabase Auth (champ `couleurs_sports`). Il n'y a donc pas de nouvelle table. Sans valeur enregistrée, l'app prend les couleurs par défaut du fichier de thème.
+
 ## Spécifications fonctionnelles
 
-Cinq modules. Chaque fonction est marquée de la phase où elle sera construite (P1 à P5, voir la feuille de route).
+Cinq modules. Chaque fonction est marquée de la phase où elle sera construite (P1 à P5), et, pour les phases 2 et 3, de son étape (2a, 2b, 2c, TB, 3a, 3b, 3c; voir la feuille de route).
 
 ### 1. Planification et périodisation
 
-- **Calendrier** (P2) : vues semaine et mois, glisser-déposer d'une séance d'un jour à l'autre, copier-coller une semaine. Chaque jour affiche le prévu et le réalisé côte à côte, avec les totaux de la semaine (heures, km, D+, charge) par sport.
-- **Bibliothèque de séances types** (P2) : créer, dupliquer et étiqueter des séances (intervalles, sortie longue, brique, natation technique, musculation). Glisser une séance type sur le calendrier crée une séance planifiée.
-- **Éditeur de séances structurées** (P2) : étapes échauffement / effort / récupération / retour au calme, répétitions (ex. 5 × [4 min Z4 + 2 min Z1]), cible en zone FC, en allure ou en watts. Durée, distance et charge estimées calculées automatiquement.
+- **Calendrier** (P2 · 2a) : vues semaine (du lundi au dimanche) et mois, glisser-déposer d'une séance d'un jour à l'autre, copier-coller une semaine. Chaque séance est une carte à la couleur de son sport, avec la pastille de son type. Chaque jour affiche le prévu et le réalisé côte à côte, de façon neutre (voir « Affichage et couleurs »), avec les totaux de la semaine (heures, km, D+, charge) par sport. La charge s'ajoute après l'étape 3a.
+- **Bibliothèque de séances types** (P2 · 2a) : créer, dupliquer et étiqueter des séances (intervalles, sortie longue, brique, natation technique, musculation). Glisser une séance type sur le calendrier crée une séance planifiée.
+- **Éditeur de séances structurées et d'intervalles** (P2 · 2a) : étapes échauffement / effort / récupération / retour au calme, répétitions (ex. 5 × [4 min Z4 + 2 min Z1]), cible en zone FC, en allure ou en watts. Durée et distance estimées calculées automatiquement; la charge estimée s'ajoute à l'étape 3a.
 - **Export de séances** (P5) : fichier .FIT (montre) et .ZWO (home-trainer).
-- **Courses et priorités A/B/C** (P2) : compte à rebours en semaines vers chaque course, affiché sur le tableau de bord.
-- **Blocs d'entraînement** (P3) : Philippe trace lui-même ses blocs (charge, décharge, affûtage) sur le calendrier et peut y inscrire une charge cible par semaine. L'app affiche l'écart entre cette cible et la charge planifiée ou réalisée, sans rien générer.
-- **Vue des semaines à venir** (P3) : tableau et graphique des 4 à 26 prochaines semaines (période réglable). Pour chaque semaine : heures, km, D+ et charge prévus, par sport et au total; charge cible du bloc en regard, avec l'écart; CTL, ATL et TSB projetées en fin de semaine; courses A/B/C en repère. Rien n'est généré automatiquement : la vue se calcule seulement à partir des séances que Philippe planifie et des cibles qu'il inscrit. Une semaine sans séance planifiée compte une charge de 0; sans cible inscrite, aucun écart n'est affiché. La charge des séances planifiées suit la règle « Charge estimée d'une séance planifiée » (voir Formules).
+- **Courses et priorités A/B/C** (P2 · 2a) : compte à rebours en semaines vers chaque course, affiché sur le tableau de bord (étape TB).
+- **Blocs d'entraînement** (P3 · 3c) : Philippe trace lui-même ses blocs (charge, décharge, affûtage) sur le calendrier et peut y inscrire une charge cible par semaine. L'app affiche l'écart entre cette cible et la charge planifiée ou réalisée, en nombre et sans couleur de conformité, sans rien générer.
+- **Vue des semaines à venir** (P3 · 3c) : tableau et graphique des 4 à 26 prochaines semaines (période réglable). Pour chaque semaine (du lundi au dimanche) : heures, km, D+ et charge prévus, par sport et au total; charge cible du bloc en regard, avec l'écart; CTL, ATL et TSB projetées en fin de semaine; courses A/B/C en repère. Rien n'est généré automatiquement : la vue se calcule seulement à partir des séances que Philippe planifie et des cibles qu'il inscrit. Une semaine sans séance planifiée compte une charge de 0; sans cible inscrite, aucun écart n'est affiché. La charge des séances planifiées suit la règle « Charge estimée d'une séance planifiée » (voir Formules).
 - **Import de l'historique Garmin** (P1) : bouton dans Paramètres, date de début au choix (par défaut : il y a 12 mois), progression visible, reprise possible.
 
 ### 2. Analyse de charge
 
-- **Graphique Forme / Fatigue / Fraîcheur** (P3) : CTL, ATL et TSB sur la période choisie, avec les courses en marqueurs et une projection selon les séances planifiées.
-- **Charge par sport** (P3) : course, vélo, natation, musculation séparés et total.
-- **ACWR et monotonie** (P3) : alerte visible quand l'ACWR dépasse 1,5 ou que la monotonie dépasse 2,0 sur 7 jours.
-- **Prévu vs réalisé** (P2) : pour chaque séance et chaque semaine, écart de durée, de distance, de charge et de temps en zone; taux de réalisation (%).
-- **Distribution de l'intensité** (P3) : part du temps en Z1–Z2, Z3 et Z4–Z5 par semaine et par bloc, comparée à une cible (ex. 80/20).
-- **Statistiques cumulées** (P1) : heures, km, D+ et temps par zone par semaine, mois, bloc et année, par sport et au total.
+- **Graphique Forme / Fatigue / Fraîcheur** (P3 · 3b) : CTL, ATL et TSB sur la période choisie, avec les courses en marqueurs et une projection selon les séances planifiées.
+- **Charge par sport** (P3 · 3b) : course, vélo, natation, musculation séparés et total.
+- **ACWR et monotonie** (P3 · 3b; calculs en 3a) : alerte visible quand l'ACWR dépasse 1,5 ou que la monotonie dépasse 2,0 sur 7 jours.
+- **Prévu vs réalisé** (P2 · 2b, avec la charge de 3a) : liaison automatique d'une activité à la séance planifiée du même jour et du même sport. Pour chaque séance et chaque semaine : écart de durée, de distance, de charge et de temps en zone, et taux de réalisation (%). Le prévu et le réalisé sont côte à côte, sans couleur ni bordure de conformité.
+- **Distribution de l'intensité** (P3 · 3b) : part du temps en Z1–Z2, Z3 et Z4–Z5 par semaine et par bloc, comparée à une cible (ex. 80/20).
+- **Statistiques cumulées** (P1) : heures, km, D+ et temps par zone par semaine (du lundi au dimanche), mois, bloc et année, par sport et au total.
 
 ### 3. Récupération et préparation
 
 - **Score de préparation quotidien** (P4) : de 0 à 100, calculé chaque matin après la synchro Garmin, avec le détail de chaque composante (VFC, FC au repos, sommeil, Body Battery, journal subjectif, TSB).
 - **Signaux d'alerte** (P4) : constats factuels affichés à côté de la séance du jour, sans recommandation. Exemple : « VFC sous ta normale depuis 2 jours » à côté d'une séance de qualité prévue. La décision reste à Philippe.
-- **Journal subjectif** (P2) : formulaire du matin en 15 secondes (humeur, courbatures, stress, motivation, de 1 à 5) et RPE après chaque séance.
-- **Session-RPE** (P3) : charge = durée (min) × RPE, utilisée pour la musculation, la natation et toute séance sans FC fiable.
+- **Journal subjectif** (P2 · 2c) : formulaire du matin en 15 secondes (humeur, courbatures, stress, motivation, de 1 à 5) et RPE après chaque séance.
+- **Session-RPE** (P3 · formule en 3a, RPE saisis à partir de 2c) : charge = durée (min) × RPE, utilisée pour la musculation, la natation et toute séance sans FC fiable.
 - **Douleurs et blessures** (P4) : zone du corps, intensité de 0 à 10, historique; une douleur active apparaît sur le tableau de bord.
 
 ### 4. Performance et tests
@@ -195,14 +200,72 @@ Cinq modules. Chaque fonction est marquée de la phase où elle sera construite 
 - **Historique des seuils** (P1) : saisie datée de LT1, LT2, FC max, FTP, CSS; rappel de retest après 10 semaines; recalcul des zones et des métriques passées sur demande.
 - **Courbes de records** (P5) : meilleure puissance (vélo) et meilleure allure (course) pour 5 s, 1 min, 5 min, 20 min, 60 min, et 1 km, 5 km, 10 km, semi; comparaison sur 6 semaines, 3 mois, 1 an.
 - **Prédicteur de temps de course** (P5) : estimation du demi-marathon à partir des meilleures performances récentes (formule de Riegel) et de l'allure au seuil, comparée à l'objectif de 1 h 12–1 h 13.
-- **Découplage aérobie** (P3) : calculé pour chaque sortie de plus de 60 min majoritairement en Z1–Z2; tendance sur les 8 dernières semaines.
+- **Découplage aérobie** (P3 · 3b) : calculé pour chaque sortie de plus de 60 min majoritairement en Z1–Z2; tendance sur les 8 dernières semaines.
 
 ### 5. Côté pratique
 
-- **Tableau de bord** (P1, enrichi à chaque phase) : séance du jour, score de préparation, totaux de la semaine, forme / fatigue, comptes à rebours.
+- **Tableau de bord** (P1, enrichi à chaque phase; version centrale à l'étape TB) : la séance du jour en haut, puis quatre blocs centraux :
+  - **Indice de charge** : ATL et charge de la semaine en cours;
+  - **Forme** : CTL et TSB;
+  - **Volume de la semaine** (du lundi au dimanche) : heures, km et D+, par sport et au total;
+  - **Comptes à rebours** vers les courses A/B/C.
+
+  Le score de préparation s'ajoute en phase 4.
 - **Bilan hebdomadaire par Claude** (P5) : chaque dimanche soir, résumé de la semaine (volume, séances clés, charge, récupération, prévu vs réalisé) et points à surveiller, sans prescrire de séances. Le bilan est enregistré et consultable.
-- **PWA mobile** (P2) : installable, écran « Aujourd'hui » (séance, cible, journal du matin, RPE).
+- **PWA mobile** (P2 · 2c) : installable, écran « Aujourd'hui » (séance, cible, journal du matin, RPE).
 - **Export** (P1) : toutes les tables en CSV/JSON.
+
+## Affichage et couleurs
+
+Ces règles valent partout dans l'app : calendrier, tableau de bord, graphiques, écran « Aujourd'hui ».
+
+**Couleurs des zones (FC, allure, puissance)**
+
+| Zone | Couleur |
+| --- | --- |
+| Z1 | gris |
+| Z2 | bleu |
+| Z3 | vert |
+| Z4 | orange |
+| Z5 | rouge |
+
+- Elles sont définies une seule fois dans le fichier de thème partagé : les variables `--zone-1` à `--zone-5` de `app/globals.css`. Aucun composant n'écrit de couleur en dur. La rampe bleue actuelle est remplacée par ces couleurs.
+- Chaque couleur a une variante claire et une variante sombre, lisibles sur le fond de chaque mode : contraste d'au moins 3:1 pour les barres et les pastilles, et de 4,5:1 pour le texte.
+- Le numéro de la zone est toujours écrit (légende, étiquette ou info-bulle) : la couleur seule ne porte jamais l'information.
+
+**Couleur des cartes selon le sport**
+
+| Sport | Couleur par défaut |
+| --- | --- |
+| Course | violet |
+| Trail | brun |
+| Vélo (route et home-trainer) | jaune moutarde |
+| Natation | turquoise |
+| Musculation | rose |
+| Randonnée et autre | gris foncé |
+
+Les couleurs par défaut sont dans le même fichier de thème (variables `--sport-*`). Chaque couleur se modifie dans Paramètres; le choix est enregistré dans les métadonnées du compte (voir « Modèle de données »). La même règle de lisibilité en mode clair et sombre s'applique.
+
+**Pastille du type de séance** (champ `type` des séances planifiées et réalisées)
+
+| Type | Pastille |
+| --- | --- |
+| Récupération | gris |
+| Endurance, sortie longue | bleu |
+| Tempo | vert |
+| Seuil | orange |
+| Intervalles, VO2max | rouge |
+| Course (compétition) | noir, avec une étoile |
+| Technique, musculation | contour neutre, sans remplissage |
+
+Les pastilles reprennent les couleurs des zones (gris, bleu, vert, orange, rouge) du fichier de thème. La pastille porte toujours le nom du type, en texte ou en info-bulle. Une séance sans type n'a pas de pastille.
+
+**Aucune couleur de conformité**
+
+- Pas de vert, de jaune ni de rouge, ni de bordure, selon le respect du plan.
+- Le prévu et le réalisé s'affichent côte à côte de façon neutre. Les écarts et le taux de réalisation sont des nombres, sans couleur.
+- La même règle vaut pour l'écart entre la charge cible d'un bloc et la charge planifiée ou réalisée.
+- Les seules couleurs d'une séance sont celle de son sport (carte), celle de son type (pastille) et celles des zones.
 
 ## Formules et algorithmes
 
@@ -298,11 +361,29 @@ Dès la phase 1, l'app sert au quotidien et remplace les statistiques de Trainin
 | 4 · Récupération | Score de préparation quotidien, signaux d'alerte factuels, suivi des douleurs et blessures |
 | 5 · Analyses avancées | Courbes de records, prédicteur de temps, export .FIT / .ZWO, bilan hebdomadaire par Claude |
 
+**Ordre de construction des phases 2 et 3** : une session Claude Code par étape, dans l'ordre ci-dessous. Les phases 2 et 3 sont entremêlées pour que la charge soit disponible dès la comparaison prévu / réalisé.
+
+| Ordre | Étape | Contenu |
+| --- | --- | --- |
+| 1 | 2a · Calendrier et séances | Calendrier semaine et mois (glisser-déposer, copier une semaine), bibliothèque de séances types, éditeur de séances structurées et d'intervalles, champ `type` et pastilles, couleurs des zones et des sports (fichier de thème, Paramètres), courses A/B/C |
+| 2 | 3a · Formules de charge | Dans `lib/metrics/` : TSS, rTSS, hrTSS, sTSS, session-RPE, charge estimée d'une séance planifiée, CTL / ATL / TSB, ACWR, monotonie et contrainte; table `daily_metrics` |
+| 3 | 2b · Prévu vs réalisé | Liaison automatique activité ↔ séance, écarts de durée, de distance, de charge et de temps en zone, taux de réalisation, affichage neutre |
+| 4 | TB · Tableau de bord | Indice de charge (ATL, charge de la semaine), forme (CTL, TSB), volume de la semaine du lundi au dimanche (heures, km, D+ par sport et au total), comptes à rebours, séance du jour |
+| 5 | 2c · Journal, RPE et PWA | Journal du matin, RPE après chaque séance, PWA installable et écran « Aujourd'hui » |
+| 6 | 3b · Graphiques détaillés | Forme / fatigue / fraîcheur avec projection, charge par sport, alertes ACWR et monotonie, distribution de l'intensité, découplage aérobie |
+| 7 | 3c · Blocs et semaines à venir | Blocs d'entraînement avec charge cible, vue des semaines à venir |
+
+La formule session-RPE est écrite et testée à l'étape 3a; elle reçoit de vrais RPE à partir de l'étape 2c.
+
 **Critères d'acceptation**
 
 - **Phase 1** : la dernière activité Garmin apparaît seule le lendemain matin; un .FIT importé donne la même durée, la même distance et le même D+ que Garmin Connect (à 1 % près); le temps en zones total égale la durée avec signal FC; l'historique Garmin depuis la date choisie est importé sans doublon, et un import interrompu reprend où il s'était arrêté.
-- **Phase 2** : planifier une semaine complète prend moins de 5 minutes; une activité se lie seule à la séance planifiée du même jour et du même sport; le RPE se saisit depuis le téléphone en moins de 15 secondes.
-- **Phase 3** : 1 h à FC stable de 180 bpm donne une hrTSS de 100 ± 2 (test unitaire); la CTL recalculée sur l'historique reste cohérente avec les valeurs de TrainingPeaks ou d'intervals.icu (écart de moins de 10 %); l'alerte ACWR se déclenche sur un jeu de test; une séance planifiée « 2 h en Z2 » reçoit la même charge qu'une activité de 2 h à FC constante au milieu de Z2 (test unitaire).
+- **Étape 2a** : planifier une semaine complète prend moins de 5 minutes; les couleurs des zones, des sports et des types restent lisibles en mode clair et sombre.
+- **Étape 3a** : 1 h à FC stable de 180 bpm donne une hrTSS de 100 ± 2 (test unitaire); une séance planifiée « 2 h en Z2 » reçoit la même charge qu'une activité de 2 h à FC constante au milieu de Z2 (test unitaire); l'alerte ACWR se déclenche sur un jeu de test; la CTL recalculée sur l'historique reste cohérente avec les valeurs de TrainingPeaks ou d'intervals.icu (écart de moins de 10 %).
+- **Étape 2b** : une activité se lie seule à la séance planifiée du même jour et du même sport; aucune couleur ni bordure ne dépend du respect du plan.
+- **Étape TB** : les totaux de la semaine vont du lundi au dimanche et égalent la somme des activités de ces 7 jours.
+- **Étape 2c** : le RPE se saisit depuis le téléphone en moins de 15 secondes.
+- **Étapes 3b et 3c** : la projection CTL / ATL / TSB ne dépend que des séances planifiées par Philippe; une semaine sans séance planifiée compte une charge de 0.
 - **Phase 4** : le score est prêt chaque matin avant 7 h; chaque score montre ses composantes; une donnée manquante ne bloque pas le calcul.
 - **Phase 5** : un .ZWO exporté s'ouvre dans l'app du home-trainer; le bilan du dimanche cite les chiffres réels de la semaine, sans en inventer.
 
