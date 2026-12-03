@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Calendrier } from "@/components/calendrier/calendrier";
 import { lireDonneesCharge } from "@/lib/charge/lecture.server";
+import { lireAfficherTaux } from "@/lib/calendrier/preferences.server";
 import { estimerChargeSeance } from "@/lib/charge/seances";
 import { aujourdhui, ajouterJours } from "@/lib/dates";
 import { lireParametresCalendrier, naviguer, nomJour, nomMois, periodeVue, type Vue } from "@/lib/calendrier/semaines";
@@ -16,11 +17,12 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
   const jour = aujourdhui();
   const { vue, date } = lireParametresCalendrier(params, jour);
   const { debut, fin } = periodeVue(vue, date);
-  const [prevues, activites, modeles, donneesCharge] = await Promise.all([
+  const [prevues, activites, modeles, donneesCharge, afficherTaux] = await Promise.all([
     lireSeancesPrevues(debut, fin),
     lireActivitesCalendrier(debut, fin),
     lireModeles(),
     lireDonneesCharge(),
+    lireAfficherTaux(),
   ]);
 
   const cartesPrevues = prevues.map((s) => versCartePrevue(s, estimerChargeSeance(s, donneesCharge)));
@@ -47,6 +49,7 @@ export default async function PageCalendrier({ searchParams }: PageProps<"/calen
         jours={jours}
         prevues={cartesPrevues}
         realisees={activites.map((a) => versCarteRealisee(a, a.seanceId ? prevuDe(parId.get(a.seanceId)) : null))}
+        afficherTaux={afficherTaux}
         modeles={modeles.map((m) => ({
           id: m.id,
           nom: m.nom,

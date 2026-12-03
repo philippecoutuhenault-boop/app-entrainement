@@ -6,10 +6,12 @@ import { ImportHistorique } from "@/components/garmin/import-historique";
 import { FormulaireCouleursSports } from "@/components/parametres/formulaire-couleurs-sports";
 import { FormulaireExpirationGarmin } from "@/components/parametres/formulaire-expiration-garmin";
 import { FormulaireSeuil } from "@/components/parametres/formulaire-seuil";
+import { FormulaireTauxRealisation } from "@/components/parametres/formulaire-taux-realisation";
 import { RecalculCharge } from "@/components/parametres/recalcul-charge";
 import { SectionSport } from "@/components/parametres/section-sport";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { lireAfficherTaux } from "@/lib/calendrier/preferences.server";
 import { compterChargesEnAttente } from "@/lib/charge/lecture.server";
 import { LIBELLES_TABLE, TABLES_EXPORT } from "@/lib/export/csv";
 import { lireExpirationCle } from "@/lib/garmin/cle";
@@ -26,12 +28,13 @@ export const metadata: Metadata = { title: "Paramètres · App d'entraînement" 
 export const maxDuration = 60;
 
 export default async function Parametres() {
-  const [{ date, parSport }, cleGarmin, importHistorique, couleursSports, chargesEnAttente] = await Promise.all([
+  const [{ date, parSport }, cleGarmin, importHistorique, couleursSports, chargesEnAttente, afficherTaux] = await Promise.all([
     lireSeuilsParametres(),
     lireExpirationCle(),
     lireImportHistorique(),
     lireCouleursSports(),
     compterChargesEnAttente(),
+    lireAfficherTaux(),
   ]);
 
   return (
@@ -119,6 +122,19 @@ export default async function Parametres() {
         </CardHeader>
         <CardContent>
           <FormulaireCouleursSports couleurs={couleursEffectives(couleursSports)} />
+        </CardContent>
+      </Card>
+
+      <Card id="calendrier">
+        <CardHeader>
+          <CardTitle className="text-lg">Calendrier</CardTitle>
+          <CardDescription>
+            Les totaux de la semaine montrent le prévu et le réalisé côte à côte. Le taux de réalisation est
+            facultatif.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FormulaireTauxRealisation active={afficherTaux} />
         </CardContent>
       </Card>
 

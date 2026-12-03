@@ -109,3 +109,37 @@ export function totauxSemaine(
     realise: colonne(activites.filter((a) => dans(jourActivite(a.debut)))),
   };
 }
+
+export interface TauxRealisation {
+  /** Durée réalisée ÷ prévue, en %, arrondi; null si rien de prévu. */
+  duree: number | null;
+  /** Charge réalisée ÷ prévue, en %; null si rien de prévu ou charge prévue incomplète. */
+  charge: number | null;
+  /** Vraie si une charge réalisée manque : le taux de charge est un minimum. */
+  chargeMinimum: boolean;
+}
+
+/**
+ * Taux de réalisation (option de Paramètres, désactivée par défaut) : réalisé
+ * ÷ prévu de la semaine, pour la durée et la charge. Une charge prévue
+ * incomplète ne donne pas de taux (le prévu n'est qu'un minimum); une charge
+ * réalisée incomplète donne un minimum (« ≥ »).
+ */
+export function tauxRealisation(prevu: Volume | undefined, realise: Volume | undefined): TauxRealisation {
+  const r = realise ?? volumeVide();
+  const p = prevu ?? volumeVide();
+  const pct = (x: number, y: number) => Math.round((x / y) * 100);
+  const chargeConnue = p.charge > 0 && p.chargesIncompletes === 0;
+  return {
+    duree: p.dureeS > 0 ? pct(r.dureeS, p.dureeS) : null,
+    charge: chargeConnue ? pct(r.charge, p.charge) : null,
+    chargeMinimum: chargeConnue && r.chargesIncompletes > 0,
+  };
+}
+
+/** « durée 92 % · charge ≥ 88 % »; « — » pour une valeur sans taux. */
+export function texteTaux(t: TauxRealisation): string {
+  const duree = t.duree === null ? "—" : `${t.duree} %`;
+  const charge = t.charge === null ? "—" : `${t.chargeMinimum ? "≥ " : ""}${t.charge} %`;
+  return `durée ${duree} · charge ${charge}`;
+}

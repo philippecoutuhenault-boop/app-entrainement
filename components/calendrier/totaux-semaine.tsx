@@ -1,6 +1,6 @@
 import { chargeCourte } from "@/lib/charge/affichage";
 import { LIBELLES_SPORT } from "@/lib/fit/sport";
-import type { TotauxSemaine, Volume } from "@/lib/calendrier/totaux";
+import { tauxRealisation, texteTaux, type TotauxSemaine, type Volume } from "@/lib/calendrier/totaux";
 import { hm, kmCourt } from "@/lib/calendrier/vue";
 import type { SportActivite } from "@/lib/fit/sport";
 import { varSport } from "@/lib/theme/palette";
@@ -31,8 +31,18 @@ function Ligne({ volume }: { volume: Volume | undefined }) {
  * Totaux d'une semaine (lundi → dimanche) : prévu et réalisé côte à côte, par
  * sport et au total (heures h:mm, km, D+, charge). Des nombres, sans couleur de conformité.
  * « ≥ » : au moins une séance n'a pas de charge connue (jamais comptée comme 0).
+ * Le taux de réalisation (réalisé ÷ prévu, en %) n'apparaît que si l'option
+ * est activée dans Paramètres; c'est un nombre, sans couleur.
  */
-export function TotauxSemaineCalendrier({ totaux, compact = false }: { totaux: TotauxSemaine; compact?: boolean }) {
+export function TotauxSemaineCalendrier({
+  totaux,
+  compact = false,
+  afficherTaux = false,
+}: {
+  totaux: TotauxSemaine;
+  compact?: boolean;
+  afficherTaux?: boolean;
+}) {
   const sports: SportActivite[] = [
     ...new Set([...totaux.prevu.parSport.map((p) => p.sport), ...totaux.realise.parSport.map((r) => r.sport)]),
   ];
@@ -54,6 +64,19 @@ export function TotauxSemaineCalendrier({ totaux, compact = false }: { totaux: T
               <Ligne volume={sport ? vol("prevu", sport) : totaux.prevu.total} />
               <span className="text-muted-foreground">Réalisé</span>
               <Ligne volume={sport ? vol("realise", sport) : totaux.realise.total} />
+              {afficherTaux && (
+                <>
+                  <span className="text-muted-foreground">Taux</span>
+                  <span className="tabular-nums" title="Réalisé ÷ prévu de la semaine">
+                    {texteTaux(
+                      tauxRealisation(
+                        sport ? vol("prevu", sport) : totaux.prevu.total,
+                        sport ? vol("realise", sport) : totaux.realise.total,
+                      ),
+                    )}
+                  </span>
+                </>
+              )}
             </dd>
           </dl>
         ),
