@@ -10,8 +10,9 @@ export const metadata: Metadata = { title: "Calendrier · App d'entraînement" }
 const lien = (vue: Vue, date: string) => `/calendrier?vue=${vue}&date=${date}`;
 
 export default async function PageCalendrier({ searchParams }: PageProps<"/calendrier">) {
+  const params = await searchParams; // accès dynamique avant de lire l'heure
   const jour = aujourdhui();
-  const { vue, date } = lireParametresCalendrier(await searchParams, jour);
+  const { vue, date } = lireParametresCalendrier(params, jour);
   const { debut, fin } = periodeVue(vue, date);
   const [prevues, activites, modeles] = await Promise.all([
     lireSeancesPrevues(debut, fin),

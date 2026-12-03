@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { EditeurSeance } from "@/components/seances/editeur";
 import { aujourdhui } from "@/lib/dates";
 import { lireZonesSeance } from "@/lib/seances/lecture";
@@ -8,6 +9,7 @@ import { donneesVides } from "@/lib/seances/types";
 export const metadata: Metadata = { title: "Nouvelle séance type · App d'entraînement" };
 
 export default async function NouveauModele() {
+  await connection(); // rendu à la demande : la date du jour change
   const jour = aujourdhui();
   const initial = donneesVides(null);
   const zones = await lireZonesSeance(initial.sport, jour);
