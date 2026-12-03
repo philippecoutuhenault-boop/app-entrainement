@@ -157,7 +157,7 @@ Treize tables. La séance planifiée et l'activité réalisée sont deux tables 
 | `injuries` | zone_corps, début, fin, intensité (0 à 10), notes | Suivi des douleurs et blessures |
 | `daily_metrics` | date, sport (ou total), charge, ctl, atl, tsb, acwr, monotonie, contrainte, score_préparation | Résultats calculés chaque jour (cache) |
 
-`daily_metrics` est une table de cache : elle se reconstruit entièrement à partir des autres tables, par exemple après un changement de seuil.
+`daily_metrics` est une table de cache : elle se reconstruit entièrement à partir des autres tables, par exemple après un changement de seuil. La synchro quotidienne (et le bouton « Synchroniser maintenant ») la prolonge toujours jusqu'à aujourd'hui, même sans nouvelle activité (charge 0 les jours de repos); le tableau de bord affiche la date de la dernière valeur si elle n'est pas celle d'aujourd'hui.
 
 **Type de séance** : le champ `type` de `planned_workouts` et d'`activities` est facultatif. Ses valeurs sont : `recuperation`, `endurance`, `sortie_longue`, `tempo`, `seuil`, `intervalles`, `vo2max`, `competition`, `technique`, `musculation`. La valeur `competition` (affichée « Course » avec une étoile) se distingue du sport « course ». Une activité liée à une séance planifiée reprend le type de cette séance, et ce type reste modifiable. Le champ arrive avec l'étape 2a.
 
@@ -294,7 +294,7 @@ Une séance planifiée reçoit une charge estimée avec les mêmes formules que 
 - **Séance non structurée** (ex. « sortie longue 2 h en Z2 ») : la formule du sport est appliquée à la durée prévue, avec une intensité constante égale au milieu de la zone cible (FC, allure ou puissance).
 - **Sans zone cible** : charge prévue saisie à la main, ou session-RPE à partir d'un RPE prévu.
 
-La projection de la CTL, de l'ATL et de la TSB repart des valeurs réelles du jour, puis applique les équations ci-dessous aux charges prévues, jour par jour (0 les jours sans séance planifiée).
+La projection de la CTL, de l'ATL et de la TSB repart des valeurs réelles du jour, puis applique les équations ci-dessous aux charges prévues, jour par jour (0 les jours sans séance planifiée). Aujourd'hui (J0), une séance planifiée qui n'est pas encore liée à une activité s'ajoute à la charge réelle du jour; dès qu'une activité y est liée, seule la charge réelle compte.
 
 ### Forme, fatigue, fraîcheur
 
