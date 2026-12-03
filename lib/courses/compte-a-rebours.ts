@@ -23,6 +23,22 @@ export function libelleCompteARebours(date: string, aujourdhui: string): string 
   return `dans ${semaines} semaine${semaines > 1 ? "s" : ""}`;
 }
 
+/**
+ * « dans 13 semaines et 3 jours », « dans 1 semaine », « dans 5 jours »,
+ * « demain », « aujourd'hui »; null si passée.
+ */
+export function libelleSemainesEtJours(date: string, aujourdhui: string): string | null {
+  const jours = joursEntre(aujourdhui, date);
+  if (jours < 0) return null;
+  if (jours === 0) return "aujourd'hui";
+  if (jours === 1) return "demain";
+  const semaines = Math.floor(jours / 7);
+  const reste = jours % 7;
+  const s = semaines > 0 ? `${semaines} semaine${semaines > 1 ? "s" : ""}` : null;
+  const j = reste > 0 ? `${reste} jour${reste > 1 ? "s" : ""}` : null;
+  return `dans ${[s, j].filter(Boolean).join(" et ")}`;
+}
+
 /** Date affichée : « 2027-03-06 », ou « vers le 2027-06-27 » si elle est à préciser. */
 export const libelleDateCourse = (c: Pick<CourseAVenir, "date" | "dateApproximative">) =>
   c.dateApproximative ? `vers le ${c.date}` : c.date;

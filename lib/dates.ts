@@ -60,3 +60,24 @@ export function ajouterMois(date: string, n: number): string {
   const [a, m] = date.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
 }
+
+const formatHeureToronto = new Intl.DateTimeFormat("en-CA", {
+  timeZone: FUSEAU,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Instant de minuit (00:00) à Toronto pour un jour AAAA-MM-JJ. Toronto est à
+ * UTC−5 (heure normale) ou UTC−4 (heure avancée); les changements d'heure ont
+ * lieu à 2 h, donc minuit existe toujours, une seule fois.
+ */
+export function minuitToronto(jour: string): Date {
+  const [a, m, j] = jour.split("-").map(Number) as [number, number, number];
+  for (const decalage of [4, 5]) {
+    const candidat = new Date(Date.UTC(a, m - 1, j, decalage));
+    if (dateLocale(candidat) === jour && formatHeureToronto.format(candidat) === "00:00") return candidat;
+  }
+  throw new Error(`Minuit introuvable à Toronto pour ${jour}`);
+}

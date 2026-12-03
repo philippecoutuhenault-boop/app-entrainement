@@ -13,15 +13,20 @@ import type { SportActivite } from "@/lib/fit/sport";
  */
 export const BUDGET_RECALCUL_MS = 40_000;
 
-/** Met à jour la charge après une synchro, un import ou un changement de seuil, sans jamais faire échouer l'appelant. */
+/**
+ * Met à jour la charge après une synchro, un import ou un changement de seuil,
+ * sans jamais faire échouer l'appelant. Avec « reconstruire », daily_metrics
+ * est reconstruite même sans nouvelle activité (prolongée jusqu'à aujourd'hui).
+ */
 export async function mettreAJourCharge(
   client: SupabaseClient,
   userId: string,
   budgetMs: number,
   contexte: string,
+  options: { reconstruire?: boolean } = {},
 ): Promise<BilanRecalcul | null> {
   try {
-    return await traiterChargesEnAttente(creerDepotCharge(client, userId), { budgetMs });
+    return await traiterChargesEnAttente(creerDepotCharge(client, userId), { budgetMs, reconstruire: options.reconstruire });
   } catch (e) {
     console.error(`Charge (${contexte}) : mise à jour impossible`, e);
     return null;

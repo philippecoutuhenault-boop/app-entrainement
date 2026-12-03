@@ -92,9 +92,11 @@ export async function lancerSynchroGarmin(declencheur: Declencheur): Promise<Res
   });
 
   // Liaison aux séances prévues, puis charge des nouvelles activités et daily_metrics
-  // (n'échouent jamais la synchro).
+  // (n'échouent jamais la synchro). daily_metrics est toujours prolongée jusqu'à
+  // aujourd'hui, même sans nouvelle activité : forme, fatigue et fraîcheur
+  // restent à jour chaque matin (charge 0 les jours de repos).
   await lierApresImport(admin, utilisateur.id, "synchro");
-  await mettreAJourCharge(admin, utilisateur.id, BUDGET_CHARGE_SYNCHRO_MS, "synchro");
+  await mettreAJourCharge(admin, utilisateur.id, BUDGET_CHARGE_SYNCHRO_MS, "synchro", { reconstruire: true });
   await enregistrerMetadonnee(admin, utilisateur.id, CHAMP_SYNCHRO, resultat);
   return resultat;
 }

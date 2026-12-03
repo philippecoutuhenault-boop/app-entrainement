@@ -66,6 +66,11 @@
   --sport-autre: #4b5563;
   /* Pastille du type « Course (compétition) ». */
   --type-competition: #171717;
+  /* Forme (CTL), fatigue (ATL), fraîcheur (TSB) : bleu, orange, aqua
+     (palette validée pour les daltonismes, clair et sombre). */
+  --serie-ctl: #257de0;
+  --serie-atl: #f47230;
+  --serie-tsb: #00b894;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -114,6 +119,9 @@
     --sport-musculation: #ef7aaa;
     --sport-autre: #8c96a3;
     --type-competition: #f5f5f5;
+    --serie-ctl: #338ced;
+    --serie-atl: #e76624;
+    --serie-tsb: #00a888;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
